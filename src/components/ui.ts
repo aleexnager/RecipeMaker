@@ -1,6 +1,9 @@
 /** Clases compartidas por los formularios y tarjetas de las pantallas de seguimiento. */
-export const fieldClass =
-  'w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-[15px] shadow-sm shadow-black/[0.03] outline-none ring-1 ring-black/[0.04] focus:ring-2 focus:ring-brand-500 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/[0.06]'
+/** Estilo de campo sin tamaño, para componer anchos/rellenos propios sin clases en conflicto. */
+export const fieldBase =
+  'rounded-xl border-0 bg-white text-[15px] shadow-sm shadow-black/[0.03] outline-none ring-1 ring-black/[0.04] focus:ring-2 focus:ring-brand-500 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/[0.06]'
+
+export const fieldClass = `${fieldBase} w-full px-3.5 py-2.5`
 
 export const labelClass = 'mb-1.5 block px-1 text-[13px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400'
 

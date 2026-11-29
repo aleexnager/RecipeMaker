@@ -158,7 +158,7 @@ export function RecipeDetailPage() {
           </span>
         )}
         {recipe.dietTags?.map((tag) => (
-          <span key={tag} className="rounded-full bg-zinc-100 px-3 py-1 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+          <span key={tag} className="rounded-full bg-sky-50 px-3 py-1 font-medium text-sky-700 dark:bg-sky-900/30 dark:text-sky-300">
             {t(`dietTag.${tag}`)}
           </span>
         ))}

@@ -13,7 +13,7 @@ import {
   PlusIcon,
   UserIcon,
 } from '../../components/icons'
-import { cardClass, fieldClass } from '../../components/ui'
+import { cardClass, fieldBase } from '../../components/ui'
 import { useI18n } from '../../lib/i18n/context'
 import { ingredientDisplayName, recipeDisplayName } from '../../lib/i18n/labels'
 import { usePersonId } from '../../lib/currentUser'
@@ -184,7 +184,7 @@ export function TodayPage() {
 
       {profile && progress && currentWeight && (
         <WeightCard
-          key={`${person}-${date}`}
+          key={`${person}-${date}-${currentWeight}`}
           currentWeight={currentWeight}
           percent={progress.percent}
           remainingKg={Math.abs(progress.remainingKg)}
@@ -362,7 +362,7 @@ function WeightCard({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder={t('today.weightPlaceholder')}
-          className={`${fieldClass} ml-auto w-24 py-1.5 text-right`}
+          className={`${fieldBase} ml-auto w-24 px-3 py-1.5 text-right`}
         />
         <span className="text-sm text-zinc-500">kg</span>
         <button type="submit" className="tap rounded-full bg-brand-600 px-3.5 py-1.5 text-sm font-semibold text-white">
@@ -422,7 +422,7 @@ function ExerciseCard({
         </div>
       ))}
       <form onSubmit={handleSubmit} className="mt-2 flex gap-2">
-        <select value={activity} onChange={(e) => setActivity(e.target.value)} className={`${fieldClass} min-w-0 flex-1 py-2`}>
+        <select value={activity} onChange={(e) => setActivity(e.target.value)} className={`${fieldBase} min-w-0 flex-1 px-3 py-2`}>
           {EXERCISE_ACTIVITIES.map(({ key }) => (
             <option key={key} value={key}>
               {t(`exercise.${key}`)}
@@ -436,7 +436,7 @@ function ExerciseCard({
           value={minutes}
           onChange={(e) => setMinutes(e.target.value)}
           aria-label={t('today.minutes')}
-          className={`${fieldClass} w-20 py-2 text-right`}
+          className={`${fieldBase} w-20 px-3 py-2 text-right`}
         />
         <button type="submit" aria-label={t('today.addExercise')} className="tap flex w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
           <PlusIcon className="h-5 w-5" strokeWidth={2} />

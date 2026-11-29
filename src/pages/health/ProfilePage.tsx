@@ -160,9 +160,9 @@ function ProfileForm({ person, profile, currentWeight }: { person: string; profi
         </div>
 
         <div className="grid grid-cols-3 gap-2">
-          <NumberField label={t('profile.birthYear')} value={form.birthYear} onChange={(v) => update('birthYear', v)} />
-          <NumberField label={t('profile.height')} value={form.heightCm} onChange={(v) => update('heightCm', v)} />
-          <NumberField label={t('profile.weight')} value={form.weightKg} onChange={(v) => update('weightKg', v)} decimal />
+          <NumberField label={t('profile.birthYear')} value={form.birthYear} onChange={(v) => update('birthYear', v)} small />
+          <NumberField label={t('profile.height')} value={form.heightCm} onChange={(v) => update('heightCm', v)} small />
+          <NumberField label={t('profile.weight')} value={form.weightKg} onChange={(v) => update('weightKg', v)} decimal small />
         </div>
 
         <label className="block">

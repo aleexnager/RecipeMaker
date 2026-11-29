@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/database'
 import { ChevronLeftIcon } from '../../components/icons'
-import { fieldClass, labelClass, primaryButtonClass } from '../../components/ui'
+import { fieldBase, fieldClass, labelClass, primaryButtonClass } from '../../components/ui'
 import { useI18n } from '../../lib/i18n/context'
 import { ingredientDisplayName, ingredientSearchText, recipeDisplayName, unitLabel } from '../../lib/i18n/labels'
 import { usePersonId } from '../../lib/currentUser'
@@ -171,7 +171,7 @@ export function DiaryAddPage() {
                 <span className={labelClass}>{t('diaryAdd.amount')}</span>
                 <input type="number" inputMode="decimal" min={0} value={quantity} onChange={(e) => setQuantity(e.target.value)} className={fieldClass} />
               </label>
-              <select value={unit} onChange={(e) => setUnit(e.target.value as Unit)} className={`${fieldClass} w-24`} aria-label={t('field.unit')}>
+              <select value={unit} onChange={(e) => setUnit(e.target.value as Unit)} className={`${fieldBase} w-24 px-3 py-2.5`} aria-label={t('field.unit')}>
                 {(['g', 'ml', 'unit'] as Unit[]).map((u) => (
                   <option key={u} value={u}>
                     {unitLabel(u, t)}
