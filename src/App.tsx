@@ -3,7 +3,8 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { PantryPage } from './pages/pantry/PantryPage'
 import { AddIngredientPage } from './pages/pantry/AddIngredientPage'
-import { ToolsPage } from './pages/ToolsPage'
+import { ToolsPage } from './pages/tools/ToolsPage'
+import { DashboardPage } from './pages/dashboard/DashboardPage'
 import { RecipesPage } from './pages/recipes/RecipesPage'
 import { RecipeDetailPage } from './pages/recipes/RecipeDetailPage'
 import { RecipeEditorPage } from './pages/recipes/RecipeEditorPage'
@@ -21,8 +22,8 @@ function App() {
 
   if (!ready) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-100 dark:bg-black">
-        <div className="h-7 w-7 animate-spin rounded-full border-[3px] border-zinc-300 border-t-brand-500 dark:border-zinc-700 dark:border-t-brand-400" />
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="h-7 w-7 animate-spin rounded-full border-[3px] border-zinc-200 border-t-brand-500 dark:border-zinc-800 dark:border-t-brand-400" />
       </div>
     )
   }
@@ -30,7 +31,7 @@ function App() {
   return (
     <Layout>
       <Routes>
-        <Route path="/" element={<Navigate to="/recipes" replace />} />
+        <Route path="/" element={<DashboardPage />} />
         <Route path="/recipes" element={<RecipesPage />} />
         <Route path="/recipes/new" element={<RecipeEditorPage />} />
         <Route path="/recipes/:id" element={<RecipeDetailPage />} />
@@ -38,7 +39,7 @@ function App() {
         <Route path="/pantry" element={<PantryPage />} />
         <Route path="/pantry/add" element={<AddIngredientPage />} />
         <Route path="/tools" element={<ToolsPage />} />
-        <Route path="*" element={<Navigate to="/recipes" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>
   )

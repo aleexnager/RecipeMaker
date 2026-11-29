@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Ingredient, KitchenTool, PantryItem, Recipe } from '../types'
+import type { Ingredient, KitchenTool, MealEntry, PantryItem, Recipe } from '../types'
 
 export interface MetaEntry {
   key: string
@@ -12,6 +12,7 @@ class RecipeMakerDB extends Dexie {
   tools!: EntityTable<KitchenTool, 'id'>
   recipes!: EntityTable<Recipe, 'id'>
   meta!: EntityTable<MetaEntry, 'key'>
+  mealEntries!: EntityTable<MealEntry, 'id'>
 
   constructor() {
     super('recipemaker')
@@ -22,6 +23,11 @@ class RecipeMakerDB extends Dexie {
       tools: 'id, name, category, owned',
       recipes: 'id, name, *categories, *toolIds',
       meta: 'key',
+    })
+
+    // v2: calendario de comidas para el panel de control y la planificación.
+    this.version(2).stores({
+      mealEntries: 'id, date, recipeId',
     })
   }
 }

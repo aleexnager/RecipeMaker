@@ -9,9 +9,10 @@ export function getStoredTheme(): ThemePreference {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (stored === 'light' || stored === 'dark' || stored === 'system') return stored
   } catch {
-    // localStorage no disponible (navegación privada, etc.): usamos la preferencia del sistema.
+    // localStorage no disponible (navegación privada, etc.): usamos el tema por defecto.
   }
-  return 'system'
+  // Por defecto, tema claro: la interfaz está pensada primero para luz; el oscuro es opcional.
+  return 'light'
 }
 
 function prefersDark(): boolean {
@@ -22,7 +23,7 @@ export function resolveTheme(preference: ThemePreference): 'light' | 'dark' {
   return preference === 'system' ? (prefersDark() ? 'dark' : 'light') : preference
 }
 
-const THEME_COLOR = { light: '#f2f2f7', dark: '#000000' } as const
+const THEME_COLOR = { light: '#f6f6f3', dark: '#0e0e10' } as const
 
 export function applyTheme(preference: ThemePreference): void {
   const resolved = resolveTheme(preference)

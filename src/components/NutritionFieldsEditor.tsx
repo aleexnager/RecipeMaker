@@ -12,7 +12,7 @@ export function NutritionFieldsEditor({ value, onChange }: NutritionFieldsEditor
 
   return (
     <div>
-      <p className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+      <p className="eyebrow mb-2.5 px-1">
         {t('nutrition.per100g')}
       </p>
       <div className="grid grid-cols-2 gap-3">
@@ -28,7 +28,7 @@ export function NutritionFieldsEditor({ value, onChange }: NutritionFieldsEditor
               step="0.1"
               value={Number.isFinite(value[key]) ? value[key] : 0}
               onChange={(e) => onChange({ ...value, [key]: Number(e.target.value) || 0 })}
-              className="w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-[15px] shadow-sm shadow-black/[0.03] outline-none ring-1 ring-black/[0.04] focus:ring-2 focus:ring-brand-500 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/[0.06]"
+              className="field"
             />
           </label>
         ))}

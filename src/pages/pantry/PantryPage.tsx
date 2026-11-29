@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/database'
 import { formatQuantity } from '../../lib/units'
-import { BasketIcon, CloseIcon, MinusIcon, PlusIcon } from '../../components/icons'
+import { BasketIcon, CloseIcon, PlusIcon } from '../../components/icons'
+import { EmptyState, NumberStepper, PageHeader } from '../../components/ui'
+import { btnPrimary } from '../../components/uiClasses'
 import { useI18n } from '../../lib/i18n/context'
 import { categoryLabel, ingredientDisplayName } from '../../lib/i18n/labels'
-import type { TFunction } from '../../lib/i18n/context'
-import type { IngredientCategory, Unit } from '../../types'
+import type { IngredientCategory } from '../../types'
 
 export function PantryPage() {
   const { t, language } = useI18n()
@@ -42,71 +43,63 @@ export function PantryPage() {
   }
 
   return (
-    <div className="px-4 pt-2">
-      <header className="mb-5 flex items-center justify-between">
-        <h1 className="text-[28px] font-bold tracking-tight text-zinc-900 dark:text-zinc-100">{t('nav.pantry')}</h1>
-        <Link
-          to="/pantry/add"
-          aria-label={t('pantry.addAria')}
-          className="tap flex h-9 w-9 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400"
-        >
-          <PlusIcon className="h-5 w-5" strokeWidth={2} />
-        </Link>
-      </header>
+    <div className="px-4">
+      <PageHeader
+        title={t('nav.pantry')}
+        subtitle={t('pantry.count', { count: pantryItems?.length ?? 0 })}
+        action={
+          <Link to="/pantry/add" className={`${btnPrimary} px-4 py-2.5 text-[14px]`} aria-label={t('pantry.addAria')}>
+            <PlusIcon className="h-4.5 w-4.5" strokeWidth={2.25} />
+            {t('pantry.addShort')}
+          </Link>
+        }
+      />
 
       {pantryItems?.length === 0 && (
-        <div className="mt-16 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-zinc-200/70 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500">
-            <BasketIcon className="h-8 w-8" strokeWidth={1.5} />
-          </div>
-          <p className="mb-1 font-medium text-zinc-700 dark:text-zinc-300">{t('pantry.emptyTitle')}</p>
-          <p className="mb-4 max-w-[24ch] text-sm text-zinc-500 dark:text-zinc-400">{t('pantry.emptyHint')}</p>
-          <Link
-            to="/pantry/add"
-            className="tap rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white"
-          >
-            {t('pantry.emptyCta')}
-          </Link>
-        </div>
+        <EmptyState
+          icon={<BasketIcon className="h-7 w-7" strokeWidth={1.75} />}
+          title={t('pantry.emptyTitle')}
+          hint={t('pantry.emptyHint')}
+          action={
+            <Link to="/pantry/add" className={btnPrimary}>
+              {t('pantry.emptyCta')}
+            </Link>
+          }
+        />
       )}
 
       <div className="space-y-6">
         {grouped.map(([category, items]) => (
           <section key={category}>
-            <h2 className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-              {categoryLabel(category, t)}
-            </h2>
-            <ul className="overflow-hidden rounded-2xl bg-white shadow-sm shadow-black/[0.03] dark:bg-zinc-900">
-              {items.map((item, index) => {
+            <h2 className="eyebrow mb-2.5 px-1">{categoryLabel(category, t)}</h2>
+            <ul className="card divide-y divide-black/[0.05] overflow-hidden dark:divide-white/[0.06]">
+              {items.map((item) => {
                 const ingredient = ingredientsById.get(item.ingredientId)
+                const step = item.unit === 'unit' ? 1 : 10
                 return (
-                  <li
-                    key={item.id}
-                    className={`flex items-center justify-between px-3.5 py-3 ${
-                      index > 0 ? 'border-t border-black/[0.06] dark:border-white/[0.06]' : ''
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-zinc-800 dark:text-zinc-100">
+                  <li key={item.id} className="flex items-center gap-3 px-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-semibold text-zinc-900 dark:text-white">
                         {ingredient ? ingredientDisplayName(ingredient, language) : t('pantry.deletedIngredient')}
                       </p>
-                      {ingredient?.brand && <p className="text-xs text-zinc-400 dark:text-zinc-500">{ingredient.brand}</p>}
+                      {ingredient?.brand && <p className="truncate text-[12.5px] text-zinc-400">{ingredient.brand}</p>}
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <QuantityStepper
-                        quantity={item.quantity}
-                        unit={item.unit}
-                        t={t}
-                        onChange={(q) => updateQuantity(item.id, q)}
-                      />
-                      <button
-                        onClick={() => removeItem(item.id)}
-                        aria-label={t('common.remove')}
-                        className="tap flex h-7 w-7 items-center justify-center rounded-full text-zinc-300 hover:text-red-500 dark:text-zinc-600 dark:hover:text-red-400"
-                      >
-                        <CloseIcon className="h-4 w-4" strokeWidth={2} />
-                      </button>
-                    </div>
+                    <NumberStepper
+                      value={item.quantity}
+                      min={0}
+                      step={step}
+                      onChange={(q) => updateQuantity(item.id, q)}
+                      format={(q) => formatQuantity(q, item.unit, t)}
+                      ariaLess={t('common.subtract')}
+                      ariaMore={t('common.add')}
+                    />
+                    <button
+                      onClick={() => removeItem(item.id)}
+                      aria-label={t('common.remove')}
+                      className="tap flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-300 hover:text-red-500 dark:text-zinc-600"
+                    >
+                      <CloseIcon className="h-4 w-4" strokeWidth={2} />
+                    </button>
                   </li>
                 )
               })}
@@ -114,41 +107,6 @@ export function PantryPage() {
           </section>
         ))}
       </div>
-    </div>
-  )
-}
-
-function QuantityStepper({
-  quantity,
-  unit,
-  t,
-  onChange,
-}: {
-  quantity: number
-  unit: Unit
-  t: TFunction
-  onChange: (q: number) => void
-}) {
-  const step = unit === 'unit' ? 1 : 10
-  return (
-    <div className="flex items-center gap-1 rounded-full bg-zinc-100 p-1 dark:bg-zinc-800">
-      <button
-        onClick={() => onChange(Math.max(0, quantity - step))}
-        aria-label={t('common.subtract')}
-        className="tap flex h-6 w-6 items-center justify-center rounded-full bg-white text-zinc-600 shadow-sm dark:bg-zinc-700 dark:text-zinc-200"
-      >
-        <MinusIcon className="h-3.5 w-3.5" strokeWidth={2.25} />
-      </button>
-      <span className="min-w-14 text-center text-sm tabular-nums text-zinc-700 dark:text-zinc-300">
-        {formatQuantity(quantity, unit, t)}
-      </span>
-      <button
-        onClick={() => onChange(quantity + step)}
-        aria-label={t('common.add')}
-        className="tap flex h-6 w-6 items-center justify-center rounded-full bg-white text-zinc-600 shadow-sm dark:bg-zinc-700 dark:text-zinc-200"
-      >
-        <PlusIcon className="h-3.5 w-3.5" strokeWidth={2.25} />
-      </button>
     </div>
   )
 }
