@@ -80,6 +80,14 @@ export async function verifySession(): Promise<void> {
     return
   }
 
+  // Servidor de acceso sin configurar: la app no se usa (cerrada por defecto), aunque esté en caché.
+  if (response.status === 503 && response.headers.get('x-recipemaker-auth') === 'unconfigured') {
+    document.body.innerHTML =
+      '<p style="font:16px system-ui;padding:24px;max-width:32rem;margin:auto">RecipeMaker: acceso no configurado. ' +
+      'Define APP_USERS y AUTH_SECRET en Vercel y vuelve a desplegar.</p>'
+    return new Promise(() => {})
+  }
+
   if (response.status === 401) {
     const next = window.location.pathname + window.location.search
     window.location.replace(`/auth/login?next=${encodeURIComponent(next)}`)
