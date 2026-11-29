@@ -4,8 +4,8 @@ import { newId } from './id'
 import { addNutrition, calculateRecipeNutrition, ingredientNutrition, roundNutrition, scaleNutrition } from './nutrition'
 import { EXERCISE_MET } from './exercises'
 import { exerciseCalories, type Profile } from './goals'
-import { addDays } from './dates'
-import { EMPTY_NUTRITION, type Ingredient, type NutritionFacts, type Recipe, type Unit } from '../types'
+import { addDaysToKey } from './dates'
+import { EMPTY_NUTRITION, type Ingredient, type MealEntry, type NutritionFacts, type Recipe, type Unit } from '../types'
 import type { DayKey, DiaryEntry, MealSlot } from '../types/health'
 
 export function useProfile(person: string): Profile | null | undefined {
@@ -38,23 +38,37 @@ interface LogBase {
   meal: MealSlot
 }
 
-export async function logRecipe(
-  base: LogBase,
-  recipe: Recipe,
-  servings: number,
+/**
+ * Las recetas comidas se guardan como `MealEntry`, el mismo registro que usa el calendario del panel,
+ * para que panel, diario y progreso cuenten exactamente lo mismo.
+ */
+export async function logRecipe(base: LogBase, recipe: Recipe, servings: number): Promise<void> {
+  await db.mealEntries.add({ id: newId(), date: base.date, slot: base.meal, recipeId: recipe.id, servings, createdAt: Date.now() })
+}
+
+/**
+ * Nutrición total por día: recetas del calendario (`MealEntry`, calculadas con la receta actual) más
+ * alimentos sueltos y registros rápidos del diario de la persona.
+ */
+export function intakeByDay(
+  mealEntries: MealEntry[],
+  diaryEntries: DiaryEntry[],
+  recipesById: Map<string, Recipe>,
   ingredientsById: Map<string, Ingredient>,
-): Promise<void> {
-  const { perServing } = calculateRecipeNutrition(recipe, ingredientsById)
-  await db.diaryEntries.add({
-    id: newId(),
-    ...base,
-    kind: 'recipe',
-    recipeId: recipe.id,
-    servings,
-    name: recipe.name,
-    nutrition: roundNutrition(scaleNutrition(perServing, servings)),
-    createdAt: Date.now(),
-  })
+): Map<DayKey, NutritionFacts> {
+  const perServing = new Map<string, NutritionFacts>()
+  const byDay = new Map<DayKey, NutritionFacts>()
+  for (const entry of mealEntries) {
+    const recipe = recipesById.get(entry.recipeId)
+    if (!recipe) continue
+    if (!perServing.has(recipe.id)) perServing.set(recipe.id, calculateRecipeNutrition(recipe, ingredientsById).perServing)
+    byDay.set(entry.date, addNutrition(byDay.get(entry.date) ?? EMPTY_NUTRITION, scaleNutrition(perServing.get(recipe.id)!, entry.servings)))
+  }
+  for (const entry of diaryEntries) {
+    byDay.set(entry.date, addNutrition(byDay.get(entry.date) ?? EMPTY_NUTRITION, entry.nutrition))
+  }
+  for (const [day, facts] of byDay) byDay.set(day, roundNutrition(facts))
+  return byDay
 }
 
 export async function logIngredient(
@@ -106,17 +120,17 @@ export async function setWater(person: string, date: DayKey, ml: number): Promis
   await db.waterLogs.put({ id: `${person}|${date}`, person, date, ml: Math.max(0, ml) })
 }
 
-export function sumNutrition(entries: DiaryEntry[]): NutritionFacts {
+export function sumNutrition(entries: Array<Pick<DiaryEntry, 'nutrition'>>): NutritionFacts {
   return roundNutrition(entries.reduce((total, entry) => addNutrition(total, entry.nutrition), EMPTY_NUTRITION))
 }
 
 /** Días seguidos con algo registrado en el diario, contando hacia atrás desde hoy (o ayer). */
 export function loggingStreak(daysWithEntries: Set<DayKey>, today: DayKey): number {
-  let cursor = daysWithEntries.has(today) ? today : addDays(today, -1)
+  let cursor = daysWithEntries.has(today) ? today : addDaysToKey(today, -1)
   let streak = 0
   while (daysWithEntries.has(cursor)) {
     streak++
-    cursor = addDays(cursor, -1)
+    cursor = addDaysToKey(cursor, -1)
   }
   return streak
 }

@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Ingredient, KitchenTool, PantryItem, Recipe, ShoppingItem } from '../types'
+import type { Ingredient, KitchenTool, MealEntry, PantryItem, Recipe, ShoppingItem } from '../types'
 import type { DiaryEntry, ExerciseEntry, WaterLog, WeightEntry } from '../types/health'
 import type { Profile } from '../lib/goals'
 
@@ -13,13 +13,14 @@ class RecipeMakerDB extends Dexie {
   pantryItems!: EntityTable<PantryItem, 'id'>
   tools!: EntityTable<KitchenTool, 'id'>
   recipes!: EntityTable<Recipe, 'id'>
+  meta!: EntityTable<MetaEntry, 'key'>
+  mealEntries!: EntityTable<MealEntry, 'id'>
   shoppingItems!: EntityTable<ShoppingItem, 'id'>
   profiles!: EntityTable<Profile, 'id'>
   diaryEntries!: EntityTable<DiaryEntry, 'id'>
   exerciseEntries!: EntityTable<ExerciseEntry, 'id'>
   weightEntries!: EntityTable<WeightEntry, 'id'>
   waterLogs!: EntityTable<WaterLog, 'id'>
-  meta!: EntityTable<MetaEntry, 'key'>
 
   constructor() {
     super('recipemaker')
@@ -32,13 +33,20 @@ class RecipeMakerDB extends Dexie {
       meta: 'key',
     })
 
+    // v2: calendario de comidas para el panel de control y la planificación.
     this.version(2).stores({
+      mealEntries: 'id, date, recipeId',
+    })
+
+    // v3: lista de la compra y vínculo producto → ingrediente genérico.
+    this.version(3).stores({
       ingredients: 'id, name, barcode, category, source, genericId',
       shoppingItems: 'id, ingredientId, checked, addedAt',
     })
 
-    // Seguimiento de salud: perfil y diario por persona.
-    this.version(3).stores({
+    // v4: seguimiento de salud: perfil y diario (alimentos sueltos, ejercicio, peso y agua) por persona.
+    // Las recetas comidas se registran en `mealEntries`, compartido con el calendario del panel.
+    this.version(4).stores({
       profiles: 'id',
       diaryEntries: 'id, [person+date], person, date',
       exerciseEntries: 'id, [person+date], person',

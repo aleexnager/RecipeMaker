@@ -1,25 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/database'
 import { newId } from '../../lib/id'
+import { suggestToolIds } from '../../lib/toolMeta'
 import { NutritionFieldsEditor } from '../../components/NutritionFieldsEditor'
+import { ToolPicker } from '../../components/tools/ToolPicker'
+import { NumberStepper, StepProgress, SubHeader } from '../../components/ui'
+import { btnPrimary, btnSecondary, chipClass } from '../../components/uiClasses'
 import { useI18n } from '../../lib/i18n/context'
 import type { TFunction } from '../../lib/i18n/context'
-import { categoryLabel, ingredientDisplayName, ingredientSearchText, recipeCategoryLabel, toolCategoryLabel, toolLabel } from '../../lib/i18n/labels'
-import {
-  ChevronDownIcon,
-  ChevronLeftIcon,
-  ChevronUpIcon,
-  CloseIcon,
-  PlusIcon,
-} from '../../components/icons'
+import { categoryLabel, ingredientDisplayName, ingredientSearchText, recipeCategoryLabel, toolLabel } from '../../lib/i18n/labels'
+import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, PlusIcon } from '../../components/icons'
 import {
   EMPTY_NUTRITION,
-  INGREDIENT_CATEGORIES,
   DIET_TAGS,
+  INGREDIENT_CATEGORIES,
   RECIPE_CATEGORIES,
-  TOOL_CATEGORIES,
   type DietTag,
   type Ingredient,
   type IngredientCategory,
@@ -29,26 +26,20 @@ import {
   type Unit,
 } from '../../types'
 
-/** Estilo compartido para inputs/selects/textareas: tarjeta plana con anillo sutil, al estilo iOS. */
-const fieldClass =
-  'w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-[15px] shadow-sm shadow-black/[0.03] outline-none ring-1 ring-black/[0.04] focus:ring-2 focus:ring-brand-500 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/[0.06]'
-
-const chipClass = (active: boolean) =>
-  `tap rounded-full px-3.5 py-1.5 text-sm font-medium ${
-    active
-      ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300'
-      : 'bg-zinc-200/60 text-zinc-600 dark:bg-zinc-800/70 dark:text-zinc-300'
-  }`
-
-const sectionLabelClass = 'mb-2 px-1 text-[13px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400'
-
 interface DraftStep {
   key: string
   text: string
 }
 
+const STEPS = ['basics', 'ingredients', 'steps', 'tools', 'review'] as const
+type EditorStep = (typeof STEPS)[number]
+
+/**
+ * Editor de recetas guiado en cinco pasos (datos básicos, ingredientes, pasos, utensilios y
+ * revisión) para que crear una receta no sea un formulario interminable.
+ */
 export function RecipeEditorPage() {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   const { id } = useParams<{ id: string }>()
   const isEditing = Boolean(id)
   const navigate = useNavigate()
@@ -58,6 +49,7 @@ export function RecipeEditorPage() {
   const tools = useLiveQuery(() => db.tools.toArray(), [])
   const ingredientsById = useMemo(() => new Map(ingredients?.map((i) => [i.id, i]) ?? []), [ingredients])
 
+  const [stepIndex, setStepIndex] = useState(0)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [servings, setServings] = useState(2)
@@ -93,11 +85,17 @@ export function RecipeEditorPage() {
     }
   }, [existingRecipe, loadedFromExisting])
 
+  const suggestedToolIds = useMemo(
+    () => suggestToolIds([name, description, ...steps.map((s) => s.text)].join(' '), tools ?? []),
+    [name, description, steps, tools],
+  )
+
   function addIngredient(ingredient: Ingredient) {
-    setRecipeIngredients((prev) => [
-      ...prev,
-      { ingredientId: ingredient.id, quantity: 100, unit: ingredient.defaultUnit, optional: false },
-    ])
+    setRecipeIngredients((prev) =>
+      prev.some((ri) => ri.ingredientId === ingredient.id)
+        ? prev
+        : [...prev, { ingredientId: ingredient.id, quantity: ingredient.defaultUnit === 'unit' ? 1 : 100, unit: ingredient.defaultUnit, optional: false }],
+    )
   }
 
   function updateIngredientRow(index: number, patch: Partial<RecipeIngredient>) {
@@ -108,16 +106,8 @@ export function RecipeEditorPage() {
     setRecipeIngredients((prev) => prev.filter((_, i) => i !== index))
   }
 
-  function addStep() {
-    setSteps((prev) => [...prev, { key: newId(), text: '' }])
-  }
-
   function updateStep(key: string, text: string) {
     setSteps((prev) => prev.map((s) => (s.key === key ? { ...s, text } : s)))
-  }
-
-  function removeStep(key: string) {
-    setSteps((prev) => prev.filter((s) => s.key !== key))
   }
 
   function moveStep(index: number, direction: -1 | 1) {
@@ -131,7 +121,7 @@ export function RecipeEditorPage() {
   }
 
   function toggleTool(toolId: string) {
-    setToolIds((prev) => (prev.includes(toolId) ? prev.filter((t) => t !== toolId) : [...prev, toolId]))
+    setToolIds((prev) => (prev.includes(toolId) ? prev.filter((x) => x !== toolId) : [...prev, toolId]))
   }
 
   function toggleDietTag(tag: DietTag) {
@@ -142,7 +132,15 @@ export function RecipeEditorPage() {
     setCategories((prev) => (prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]))
   }
 
-  const canSave = name.trim().length > 0 && recipeIngredients.length > 0 && steps.some((s) => s.text.trim())
+  const stepValid: Record<EditorStep, boolean> = {
+    basics: name.trim().length > 0,
+    ingredients: recipeIngredients.length > 0,
+    steps: steps.some((s) => s.text.trim()),
+    tools: true,
+    review: true,
+  }
+  const canSave = stepValid.basics && stepValid.ingredients && stepValid.steps
+  const current = STEPS[stepIndex]
 
   async function handleSave() {
     if (!canSave) return
@@ -155,21 +153,17 @@ export function RecipeEditorPage() {
       prepTimeMinutes: Math.max(0, prepTimeMinutes),
       cookTimeMinutes: Math.max(0, cookTimeMinutes),
       ingredients: recipeIngredients,
-      steps: steps
-        .filter((s) => s.text.trim())
-        .map((s, i) => ({ order: i + 1, text: s.text.trim() })),
+      steps: steps.filter((s) => s.text.trim()).map((s, i) => ({ order: i + 1, text: s.text.trim() })),
       toolIds,
       categories,
       dietTags,
       createdAt: existingRecipe?.createdAt ?? Date.now(),
+      // Al editar una receta de ejemplo, el texto pasa a ser propio del usuario.
+      seedKey: undefined,
     }
 
-    if (isEditing) {
-      await db.recipes.put(recipe)
-    } else {
-      await db.recipes.add(recipe)
-    }
-    navigate(`/recipes/${recipe.id}`)
+    await db.recipes.put(recipe)
+    navigate(`/recipes/${recipe.id}`, { replace: true })
   }
 
   if (isEditing && !existingRecipe && loadedFromExisting === false) {
@@ -177,191 +171,215 @@ export function RecipeEditorPage() {
   }
 
   return (
-    <div className="px-4 pt-2 pb-10">
-      <header className="mb-4 flex items-center gap-1">
-        <button
-          onClick={() => navigate(-1)}
-          aria-label={t('recipeDetail.backAria')}
-          className="tap -ml-1.5 flex h-8 w-8 items-center justify-center rounded-full text-brand-600 dark:text-brand-400"
-        >
-          <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.25} />
-        </button>
-        <h1 className="text-[19px] font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-          {isEditing ? t('editor.editTitle') : t('editor.newTitle')}
-        </h1>
-      </header>
+    <div className="mx-auto max-w-3xl">
+      <SubHeader title={isEditing ? t('editor.editTitle') : t('editor.newTitle')} />
 
-      <div className="space-y-6">
-        <label className="block text-sm">
-          <span className={sectionLabelClass}>{t('field.name')}</span>
-          <input type="text" value={name} onChange={(e) => setName(e.target.value)} className={fieldClass} />
-        </label>
-
-        <label className="block text-sm">
-          <span className={sectionLabelClass}>{t('field.description')}</span>
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} className={fieldClass} />
-        </label>
-
-        <div className="grid grid-cols-3 gap-3">
-          <label className="text-sm">
-            <span className={sectionLabelClass}>{t('field.servings')}</span>
-            <input
-              type="number"
-              min={1}
-              value={servings}
-              onChange={(e) => setServings(Number(e.target.value) || 1)}
-              className={fieldClass}
-            />
-          </label>
-          <label className="text-sm">
-            <span className={sectionLabelClass}>{t('field.prepTime')}</span>
-            <input
-              type="number"
-              min={0}
-              value={prepTimeMinutes}
-              onChange={(e) => setPrepTimeMinutes(Number(e.target.value) || 0)}
-              className={fieldClass}
-            />
-          </label>
-          <label className="text-sm">
-            <span className={sectionLabelClass}>{t('field.cookTime')}</span>
-            <input
-              type="number"
-              min={0}
-              value={cookTimeMinutes}
-              onChange={(e) => setCookTimeMinutes(Number(e.target.value) || 0)}
-              className={fieldClass}
-            />
-          </label>
+      <div className="mb-6">
+        <StepProgress current={stepIndex} total={STEPS.length} />
+        <div className="no-scrollbar mt-3 flex gap-1 overflow-x-auto">
+          {STEPS.map((step, i) => (
+            <button
+              key={step}
+              onClick={() => setStepIndex(i)}
+              className={`tap shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${
+                i === stepIndex ? 'text-zinc-900 dark:text-white' : 'text-zinc-400 dark:text-zinc-500'
+              }`}
+            >
+              {i + 1}. {t(`editor.step.${step}`)}
+            </button>
+          ))}
         </div>
+      </div>
 
-        <div>
-          <h2 className={sectionLabelClass}>{t('editor.categoriesHeading')}</h2>
-          <div className="flex flex-wrap gap-2">
-            {RECIPE_CATEGORIES.map((category) => (
-              <button
-                key={category}
-                type="button"
-                onClick={() => toggleCategory(category)}
-                className={chipClass(categories.includes(category))}
-              >
-                {recipeCategoryLabel(category, t)}
-              </button>
-            ))}
+      <div key={current} className="animate-rise">
+        <h2 className="text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-zinc-900 dark:text-white">
+          {t(`editor.question.${current}`)}
+        </h2>
+        <p className="mb-5 mt-1.5 text-[14px] text-zinc-500 dark:text-zinc-400">{t(`editor.hint.${current}`)}</p>
+
+        {current === 'basics' && (
+          <div className="space-y-5">
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t('editor.namePlaceholder')}
+              className="field py-3.5 text-[17px] font-semibold"
+              autoFocus={!isEditing}
+            />
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={2}
+              placeholder={t('editor.descriptionPlaceholder')}
+              className="field"
+            />
+            <div>
+              <p className="eyebrow mb-2.5 px-1">{t('editor.whenHeading')}</p>
+              <div className="flex flex-wrap gap-2">
+                {RECIPE_CATEGORIES.map((category) => (
+                  <button key={category} type="button" onClick={() => toggleCategory(category)} className={chipClass(categories.includes(category))}>
+                    {recipeCategoryLabel(category, t)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="eyebrow mb-2.5 px-1">{t('recipes.goalsHeading')}</p>
+              <div className="flex flex-wrap gap-2">
+                {DIET_TAGS.map((tag) => (
+                  <button key={tag} type="button" onClick={() => toggleDietTag(tag)} className={chipClass(dietTags.includes(tag))}>
+                    {t(`dietTag.${tag}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="card divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+              <StepperRow label={t('field.servings')}>
+                <NumberStepper value={servings} min={1} onChange={setServings} ariaLess={t('recipeDetail.lessServingsAria')} ariaMore={t('recipeDetail.moreServingsAria')} />
+              </StepperRow>
+              <StepperRow label={t('editor.prepLabel')}>
+                <NumberStepper value={prepTimeMinutes} min={0} step={5} onChange={setPrepTimeMinutes} format={(v) => `${v} min`} ariaLess="-5" ariaMore="+5" />
+              </StepperRow>
+              <StepperRow label={t('editor.cookLabel')}>
+                <NumberStepper value={cookTimeMinutes} min={0} step={5} onChange={setCookTimeMinutes} format={(v) => `${v} min`} ariaLess="-5" ariaMore="+5" />
+              </StepperRow>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div>
-          <h2 className={sectionLabelClass}>{t('recipes.goalsHeading')}</h2>
-          <div className="flex flex-wrap gap-2">
-            {DIET_TAGS.map((tag) => (
-              <button key={tag} type="button" onClick={() => toggleDietTag(tag)} className={chipClass(dietTags.includes(tag))}>
-                {t(`dietTag.${tag}`)}
-              </button>
-            ))}
-          </div>
-        </div>
+        {current === 'ingredients' && (
+          <IngredientsEditor
+            rows={recipeIngredients}
+            ingredientsById={ingredientsById}
+            allIngredients={ingredients ?? []}
+            onAdd={addIngredient}
+            onUpdateRow={updateIngredientRow}
+            onRemoveRow={removeIngredientRow}
+          />
+        )}
 
-        <IngredientsEditor
-          rows={recipeIngredients}
-          ingredientsById={ingredientsById}
-          allIngredients={ingredients ?? []}
-          onAdd={addIngredient}
-          onUpdateRow={updateIngredientRow}
-          onRemoveRow={removeIngredientRow}
-        />
-
-        <div>
-          <h2 className={sectionLabelClass}>{t('editor.stepsHeading')}</h2>
-          <ol className="space-y-2">
-            {steps.map((step, index) => (
-              <li key={step.key} className="flex items-start gap-2">
-                <span className="mt-2.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-xs font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                  {index + 1}
-                </span>
-                <textarea
-                  value={step.text}
-                  onChange={(e) => updateStep(step.key, e.target.value)}
-                  rows={2}
-                  placeholder={t('editor.stepPlaceholder')}
-                  className={`flex-1 ${fieldClass}`}
-                />
-                <div className="flex flex-col gap-0.5">
-                  <button
-                    type="button"
-                    onClick={() => moveStep(index, -1)}
-                    className="tap flex h-6 w-6 items-center justify-center text-zinc-400 dark:text-zinc-500"
-                    aria-label={t('editor.stepUpAria')}
-                  >
-                    <ChevronUpIcon className="h-4 w-4" strokeWidth={2} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => moveStep(index, 1)}
-                    className="tap flex h-6 w-6 items-center justify-center text-zinc-400 dark:text-zinc-500"
-                    aria-label={t('editor.stepDownAria')}
-                  >
-                    <ChevronDownIcon className="h-4 w-4" strokeWidth={2} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeStep(step.key)}
-                    className="tap flex h-6 w-6 items-center justify-center text-zinc-300 hover:text-red-500 dark:text-zinc-600 dark:hover:text-red-400"
-                    aria-label={t('common.remove')}
-                  >
-                    <CloseIcon className="h-3.5 w-3.5" strokeWidth={2} />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ol>
-          <button
-            type="button"
-            onClick={addStep}
-            className="tap mt-2 flex items-center gap-1 text-sm font-medium text-brand-600 dark:text-brand-400"
-          >
-            <PlusIcon className="h-4 w-4" strokeWidth={2.25} />
-            {t('editor.addStep')}
-          </button>
-        </div>
-
-        <div>
-          <h2 className={sectionLabelClass}>{t('editor.toolsHeading')}</h2>
-          <div className="space-y-3">
-            {TOOL_CATEGORIES.map((category) => {
-              const items = (tools ?? []).filter((tool) => tool.category === category)
-              if (items.length === 0) return null
-              return (
-                <div key={category}>
-                  <p className="mb-1 px-1 text-xs font-medium text-zinc-400 dark:text-zinc-500">{toolCategoryLabel(category, t)}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {items.map((tool) => (
-                      <button
-                        key={tool.id}
-                        type="button"
-                        onClick={() => toggleTool(tool.id)}
-                        className={chipClass(toolIds.includes(tool.id))}
-                      >
-                        {toolLabel(tool, t)}
-                      </button>
-                    ))}
+        {current === 'steps' && (
+          <div>
+            <ol className="space-y-2.5">
+              {steps.map((step, index) => (
+                <li key={step.key} className="card flex items-start gap-3 p-3">
+                  <span className="mt-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[13px] font-bold text-white dark:bg-white dark:text-zinc-900">
+                    {index + 1}
+                  </span>
+                  <textarea
+                    value={step.text}
+                    onChange={(e) => updateStep(step.key, e.target.value)}
+                    rows={2}
+                    placeholder={t('editor.stepPlaceholder')}
+                    className="min-h-[3.5rem] flex-1 resize-none bg-transparent py-2 text-[15px] leading-relaxed outline-none placeholder:text-zinc-400 dark:text-zinc-100"
+                  />
+                  <div className="flex flex-col">
+                    <button type="button" onClick={() => moveStep(index, -1)} className="tap flex h-7 w-7 items-center justify-center text-zinc-400" aria-label={t('editor.stepUpAria')}>
+                      <ChevronUpIcon className="h-4 w-4" strokeWidth={2} />
+                    </button>
+                    <button type="button" onClick={() => moveStep(index, 1)} className="tap flex h-7 w-7 items-center justify-center text-zinc-400" aria-label={t('editor.stepDownAria')}>
+                      <ChevronDownIcon className="h-4 w-4" strokeWidth={2} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSteps((prev) => prev.filter((s) => s.key !== step.key))}
+                      className="tap flex h-7 w-7 items-center justify-center text-zinc-300 hover:text-red-500 dark:text-zinc-600"
+                      aria-label={t('common.remove')}
+                    >
+                      <CloseIcon className="h-3.5 w-3.5" strokeWidth={2} />
+                    </button>
                   </div>
-                </div>
-              )
-            })}
+                </li>
+              ))}
+            </ol>
+            <button
+              type="button"
+              onClick={() => setSteps((prev) => [...prev, { key: newId(), text: '' }])}
+              className="tap mt-3 flex w-full items-center justify-center gap-1.5 rounded-[20px] border border-dashed border-zinc-300 py-3.5 text-[14px] font-semibold text-zinc-500 dark:border-zinc-700 dark:text-zinc-400"
+            >
+              <PlusIcon className="h-4 w-4" strokeWidth={2.25} />
+              {t('editor.addStep')}
+            </button>
           </div>
-        </div>
+        )}
 
-        <button
-          type="button"
-          disabled={!canSave}
-          onClick={handleSave}
-          className="tap w-full rounded-2xl bg-brand-600 py-3.5 text-[16px] font-semibold text-white shadow-sm shadow-brand-600/20 disabled:opacity-40 dark:disabled:opacity-30"
-        >
-          {isEditing ? t('editor.saveEdit') : t('editor.saveCreate')}
-        </button>
+        {current === 'tools' && (
+          <ToolPicker tools={tools ?? []} selectedIds={toolIds} onToggle={toggleTool} suggestedIds={suggestedToolIds} />
+        )}
+
+        {current === 'review' && (
+          <div className="card divide-y divide-black/[0.05] overflow-hidden dark:divide-white/[0.06]">
+            <ReviewRow label={t('editor.step.basics')} onEdit={() => setStepIndex(0)} ok={stepValid.basics}>
+              {name.trim() || t('editor.missingName')}
+              <span className="block text-[13px] font-medium text-zinc-500 dark:text-zinc-400">
+                {t('editor.reviewBasics', { servings, minutes: prepTimeMinutes + cookTimeMinutes })}
+              </span>
+            </ReviewRow>
+            <ReviewRow label={t('editor.step.ingredients')} onEdit={() => setStepIndex(1)} ok={stepValid.ingredients}>
+              {recipeIngredients.length === 0
+                ? t('editor.missingIngredients')
+                : recipeIngredients
+                    .map((ri) => {
+                      const ing = ingredientsById.get(ri.ingredientId)
+                      return ing ? ingredientDisplayName(ing, language) : '…'
+                    })
+                    .join(', ')}
+            </ReviewRow>
+            <ReviewRow label={t('editor.step.steps')} onEdit={() => setStepIndex(2)} ok={stepValid.steps}>
+              {stepValid.steps ? t('editor.reviewSteps', { count: steps.filter((s) => s.text.trim()).length }) : t('editor.missingSteps')}
+            </ReviewRow>
+            <ReviewRow label={t('editor.step.tools')} onEdit={() => setStepIndex(3)} ok>
+              {toolIds.length === 0
+                ? t('editor.reviewNoTools')
+                : toolIds
+                    .map((toolId) => (tools ?? []).find((tool) => tool.id === toolId))
+                    .filter((tool) => tool !== undefined)
+                    .map((tool) => toolLabel(tool, t))
+                    .join(', ')}
+            </ReviewRow>
+          </div>
+        )}
+      </div>
+
+      <div className="safe-bottom bleed sticky bottom-0 z-20 mt-8 flex gap-2.5 border-t hairline bg-canvas/90 pt-3 backdrop-blur-xl md:mx-0 md:rounded-[24px] md:border md:px-3 md:pb-3 dark:bg-canvas-dark/90">
+        {stepIndex > 0 && (
+          <button onClick={() => setStepIndex(stepIndex - 1)} className={btnSecondary}>
+            {t('wizard.back')}
+          </button>
+        )}
+        {current === 'review' ? (
+          <button disabled={!canSave} onClick={handleSave} className={`${btnPrimary} flex-1`}>
+            {isEditing ? t('editor.saveEdit') : t('editor.saveCreate')}
+          </button>
+        ) : (
+          <button disabled={!stepValid[current]} onClick={() => setStepIndex(stepIndex + 1)} className={`${btnPrimary} flex-1`}>
+            {current === 'tools' && toolIds.length === 0 ? t('editor.skip') : t('editor.continue')}
+          </button>
+        )}
       </div>
     </div>
+  )
+}
+
+function StepperRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <span className="text-[15px] font-semibold text-zinc-800 dark:text-zinc-100">{label}</span>
+      {children}
+    </div>
+  )
+}
+
+function ReviewRow({ label, ok, onEdit, children }: { label: string; ok: boolean; onEdit: () => void; children: ReactNode }) {
+  return (
+    <button onClick={onEdit} className="tap flex w-full items-center gap-3 px-4 py-3.5 text-left">
+      <span className="min-w-0 flex-1">
+        <span className={`eyebrow block ${ok ? '' : '!text-red-500'}`}>{label}</span>
+        <span className="mt-0.5 line-clamp-2 block text-[15px] font-semibold text-zinc-900 dark:text-white">{children}</span>
+      </span>
+      <ChevronRightIcon className="h-4.5 w-4.5 shrink-0 text-zinc-400" strokeWidth={2.25} />
+    </button>
   )
 }
 
@@ -399,20 +417,17 @@ function IngredientsEditor({
 
   return (
     <div>
-      <h2 className={sectionLabelClass}>{t('editor.ingredientsHeading')}</h2>
-
+      
       {rows.length > 0 && (
-        <ul className="mb-3 overflow-hidden rounded-2xl bg-white shadow-sm shadow-black/[0.03] dark:bg-zinc-900">
+        <ul className="card mb-3 overflow-hidden">
           {rows.map((row, index) => {
             const ingredient = ingredientsById.get(row.ingredientId)
             return (
               <li
                 key={`${row.ingredientId}-${index}`}
-                className={`flex items-center gap-2 p-2.5 ${
-                  index > 0 ? 'border-t border-black/[0.06] dark:border-white/[0.06]' : ''
-                }`}
+                className={`flex flex-wrap items-center gap-2 px-3.5 py-3 ${index > 0 ? 'border-t hairline' : ''}`}
               >
-                <span className="flex-1 truncate text-sm text-zinc-800 dark:text-zinc-200">
+                <span className="min-w-[8rem] flex-1 truncate text-[15px] font-semibold text-zinc-800 dark:text-zinc-100">
                   {ingredient ? ingredientDisplayName(ingredient, language) : '…'}
                 </span>
                 <input
@@ -420,12 +435,12 @@ function IngredientsEditor({
                   min={0}
                   value={row.quantity}
                   onChange={(e) => onUpdateRow(index, { quantity: Number(e.target.value) || 0 })}
-                  className="w-16 rounded-lg bg-zinc-100 px-2 py-1.5 text-center text-sm outline-none focus:ring-2 focus:ring-brand-500 dark:bg-zinc-800 dark:text-zinc-100"
+                  className="w-16 rounded-xl bg-zinc-900/[0.05] px-2 py-1.5 text-center text-sm font-semibold outline-none focus:ring-2 focus:ring-brand-500 dark:bg-white/[0.07] dark:text-zinc-100"
                 />
                 <select
                   value={row.unit}
                   onChange={(e) => onUpdateRow(index, { unit: e.target.value as Unit })}
-                  className="rounded-lg bg-zinc-100 px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-brand-500 dark:bg-zinc-800 dark:text-zinc-100"
+                  className="rounded-xl bg-zinc-900/[0.05] px-2 py-1.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-brand-500 dark:bg-white/[0.07] dark:text-zinc-100"
                 >
                   <option value="g">{t('unit.g')}</option>
                   <option value="ml">{t('unit.ml')}</option>
@@ -459,10 +474,10 @@ function IngredientsEditor({
           placeholder={t('editor.searchIngredientPlaceholder')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className={fieldClass}
+          className="field"
         />
         {filtered.length > 0 && (
-          <ul className="absolute z-10 mt-1.5 max-h-56 w-full overflow-y-auto rounded-2xl bg-white p-1 shadow-lg shadow-black/10 ring-1 ring-black/[0.04] dark:bg-zinc-900 dark:ring-white/[0.06]">
+          <ul className="absolute z-10 mt-1.5 max-h-64 w-full overflow-y-auto rounded-2xl bg-white p-1.5 shadow-xl shadow-black/10 ring-1 ring-black/[0.05] dark:bg-surface-dark dark:ring-white/[0.08]">
             {filtered.map((ingredient) => (
               <li key={ingredient.id}>
                 <button
@@ -485,7 +500,7 @@ function IngredientsEditor({
       <button
         type="button"
         onClick={() => setShowQuickCreate((v) => !v)}
-        className="tap mt-2 flex items-center gap-1 text-sm font-medium text-brand-600 dark:text-brand-400"
+        className="tap mt-3 flex items-center gap-1 text-[14px] font-semibold text-brand-700 dark:text-brand-300"
       >
         {showQuickCreate ? (
           <>
@@ -525,15 +540,15 @@ function QuickCreateIngredient({ onCreate, t }: { onCreate: (ingredient: Ingredi
   }
 
   return (
-    <div className="mt-3 space-y-3 rounded-2xl bg-zinc-100/70 p-3.5 dark:bg-zinc-900/60">
+    <div className="mt-3 space-y-3 rounded-[22px] bg-zinc-900/[0.03] p-4 dark:bg-white/[0.04]">
       <label className="block text-sm">
-        <span className={sectionLabelClass}>{t('field.name')}</span>
-        <input type="text" value={name} onChange={(e) => setName(e.target.value)} className={fieldClass} />
+        <span className="eyebrow mb-2 block px-1">{t('field.name')}</span>
+        <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="field" />
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className="text-sm">
-          <span className={sectionLabelClass}>{t('field.category')}</span>
-          <select value={category} onChange={(e) => setCategory(e.target.value as IngredientCategory)} className={fieldClass}>
+          <span className="eyebrow mb-2 block px-1">{t('field.category')}</span>
+          <select value={category} onChange={(e) => setCategory(e.target.value as IngredientCategory)} className="field">
             {INGREDIENT_CATEGORIES.map((c) => (
               <option key={c} value={c}>
                 {categoryLabel(c, t)}
@@ -542,8 +557,8 @@ function QuickCreateIngredient({ onCreate, t }: { onCreate: (ingredient: Ingredi
           </select>
         </label>
         <label className="text-sm">
-          <span className={sectionLabelClass}>{t('field.unit')}</span>
-          <select value={defaultUnit} onChange={(e) => setDefaultUnit(e.target.value as Unit)} className={fieldClass}>
+          <span className="eyebrow mb-2 block px-1">{t('field.unit')}</span>
+          <select value={defaultUnit} onChange={(e) => setDefaultUnit(e.target.value as Unit)} className="field">
             <option value="g">{t('unitOption.grams')}</option>
             <option value="ml">{t('unitOption.milliliters')}</option>
             <option value="unit">{t('unitOption.units')}</option>
@@ -555,7 +570,7 @@ function QuickCreateIngredient({ onCreate, t }: { onCreate: (ingredient: Ingredi
         type="button"
         disabled={!name.trim()}
         onClick={submit}
-        className="tap w-full rounded-xl bg-brand-600 py-2.5 font-semibold text-white disabled:opacity-40"
+        className={`${btnPrimary} w-full`}
       >
         {t('editor.addIngredientToRecipe')}
       </button>

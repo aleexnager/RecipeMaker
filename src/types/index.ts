@@ -177,3 +177,29 @@ export interface Recipe {
 export function totalTimeMinutes(recipe: Pick<Recipe, 'prepTimeMinutes' | 'cookTimeMinutes'>): number {
   return recipe.prepTimeMinutes + recipe.cookTimeMinutes
 }
+
+/** Franjas del día en las que se puede planificar una comida. */
+export const MEAL_SLOTS = ['breakfast', 'lunch', 'snack', 'dinner'] as const
+
+export type MealSlot = (typeof MEAL_SLOTS)[number]
+
+/** Una receta planificada (o registrada) en un día concreto del calendario. */
+export interface MealEntry {
+  id: string
+  /** Fecha local en formato YYYY-MM-DD (sin zona horaria, para evitar desfases). */
+  date: string
+  slot: MealSlot
+  recipeId: string
+  servings: number
+  createdAt: number
+}
+
+/** Objetivos diarios del usuario, usados en el panel de control. */
+export interface NutritionGoals {
+  calories: number
+  protein: number
+  carbs: number
+  fat: number
+}
+
+export const DEFAULT_GOALS: NutritionGoals = { calories: 2000, protein: 90, carbs: 250, fat: 70 }

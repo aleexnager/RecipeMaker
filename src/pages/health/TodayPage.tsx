@@ -13,11 +13,11 @@ import {
   PlusIcon,
   UserIcon,
 } from '../../components/icons'
-import { cardClass, fieldBase } from '../../components/ui'
+import { cardClass, fieldBase } from '../../components/formClasses'
 import { useI18n } from '../../lib/i18n/context'
 import { ingredientDisplayName, recipeDisplayName } from '../../lib/i18n/labels'
 import { usePersonId } from '../../lib/currentUser'
-import { addDays, fromDayKey, toDayKey } from '../../lib/dates'
+import { addDaysToKey as addDays, fromDateKey as fromDayKey, toDayKey } from '../../lib/dates'
 import { calculateTargets, goalProgress } from '../../lib/goals'
 import { logExercise, logWeight, loggingStreak, setWater, sumNutrition, useCurrentWeight, useProfile } from '../../lib/health'
 import { EXERCISE_ACTIVITIES } from '../../lib/exercises'
@@ -25,7 +25,18 @@ import { buildPantryTotals, matchRecipe } from '../../lib/matching'
 import { calculateRecipeNutrition } from '../../lib/nutrition'
 import { currentMealSlot, suggestRecipes } from '../../lib/recipeFit'
 import { formatQuantity } from '../../lib/units'
-import { MEAL_SLOTS, type DiaryEntry } from '../../types/health'
+import { MEAL_SLOTS, type MealSlot } from '../../types/health'
+import { roundNutrition, scaleNutrition } from '../../lib/nutrition'
+import type { NutritionFacts } from '../../types'
+
+interface DayRow {
+  id: string
+  meal: MealSlot
+  name: string
+  detail?: string
+  nutrition: NutritionFacts
+  remove: () => unknown
+}
 
 const GLASS_ML = 250
 
@@ -38,16 +49,17 @@ export function TodayPage() {
   const currentWeight = useCurrentWeight(person, profile)
 
   const entries = useLiveQuery(() => db.diaryEntries.where('[person+date]').equals([person, date]).sortBy('createdAt'), [person, date])
+  const recipeEntries = useLiveQuery(() => db.mealEntries.where('date').equals(date).sortBy('createdAt'), [date])
   const exercises = useLiveQuery(() => db.exerciseEntries.where('[person+date]').equals([person, date]).toArray(), [person, date])
   const weekExercises = useLiveQuery(
     () => db.exerciseEntries.where('[person+date]').between([person, addDays(date, -6)], [person, date], true, true).toArray(),
     [person, date],
   )
   const water = useLiveQuery(() => db.waterLogs.get(`${person}|${date}`), [person, date])
-  const loggedDays = useLiveQuery(
-    () => db.diaryEntries.where('person').equals(person).toArray().then((all) => new Set(all.map((e) => e.date))),
-    [person],
-  )
+  const loggedDays = useLiveQuery(async () => {
+    const [foods, meals] = await Promise.all([db.diaryEntries.where('person').equals(person).toArray(), db.mealEntries.toArray()])
+    return new Set([...foods.map((e) => e.date), ...meals.map((e) => e.date)])
+  }, [person])
   const recipes = useLiveQuery(() => db.recipes.toArray(), [])
   const ingredients = useLiveQuery(() => db.ingredients.toArray(), [])
   const pantryItems = useLiveQuery(() => db.pantryItems.toArray(), [])
@@ -58,7 +70,35 @@ export function TodayPage() {
 
   const targets = profile && currentWeight ? calculateTargets(profile, currentWeight) : null
   const progress = profile && currentWeight ? goalProgress(profile, currentWeight) : null
-  const totals = sumNutrition(entries ?? [])
+  // Una fila por cosa comida: recetas (del calendario compartido con el panel) y alimentos sueltos.
+  const rows: DayRow[] = useMemo(() => {
+    const fromRecipes = (recipeEntries ?? []).flatMap((entry) => {
+      const recipe = recipesById.get(entry.recipeId)
+      if (!recipe) return []
+      const perServing = calculateRecipeNutrition(recipe, ingredientsById).perServing
+      return [{
+        id: entry.id,
+        meal: entry.slot,
+        name: recipeDisplayName(recipe, language),
+        detail: `${entry.servings} × ${t('diaryAdd.servings').toLowerCase()}`,
+        nutrition: roundNutrition(scaleNutrition(perServing, entry.servings)),
+        remove: () => db.mealEntries.delete(entry.id),
+      }]
+    })
+    const fromFoods = (entries ?? []).map((entry) => {
+      const ingredient = entry.ingredientId ? ingredientsById.get(entry.ingredientId) : undefined
+      return {
+        id: entry.id,
+        meal: entry.meal,
+        name: ingredient ? ingredientDisplayName(ingredient, language) : entry.name,
+        detail: entry.kind === 'ingredient' && entry.quantity && entry.unit ? formatQuantity(entry.quantity, entry.unit, t) : undefined,
+        nutrition: entry.nutrition,
+        remove: () => db.diaryEntries.delete(entry.id),
+      }
+    })
+    return [...fromRecipes, ...fromFoods]
+  }, [recipeEntries, entries, recipesById, ingredientsById, language, t])
+  const totals = sumNutrition(rows)
   const burned = (exercises ?? []).reduce((sum, e) => sum + e.calories, 0)
   const remaining = targets ? targets.calories - totals.calories : 0
   const streak = loggedDays ? loggingStreak(loggedDays, today) : 0
@@ -81,24 +121,6 @@ export function TodayPage() {
     })
   }, [targets, profile, recipes, pantryItems, tools, ingredientsById, remaining, totals.protein, date, today])
 
-  function entryName(entry: DiaryEntry): string {
-    if (entry.recipeId) {
-      const recipe = recipesById.get(entry.recipeId)
-      if (recipe) return recipeDisplayName(recipe, language)
-    }
-    if (entry.ingredientId) {
-      const ingredient = ingredientsById.get(entry.ingredientId)
-      if (ingredient) return ingredientDisplayName(ingredient, language)
-    }
-    return entry.name
-  }
-
-  function entryDetail(entry: DiaryEntry): string | undefined {
-    if (entry.kind === 'recipe' && entry.servings) return `${entry.servings} × ${t('diaryAdd.servings').toLowerCase()}`
-    if (entry.kind === 'ingredient' && entry.quantity && entry.unit) return formatQuantity(entry.quantity, entry.unit, t)
-    return undefined
-  }
-
   const dateLabel =
     date === today
       ? t('today.title')
@@ -107,7 +129,7 @@ export function TodayPage() {
         : fromDayKey(date).toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'short' })
 
   return (
-    <div className="px-4 pt-2 pb-4">
+    <div className="mx-auto max-w-3xl pt-2 pb-4">
       <header className="mb-4 flex items-center justify-between">
         <div className="flex items-center gap-1">
           <button
@@ -156,7 +178,7 @@ export function TodayPage() {
 
       {targets && (
         <section className={`${cardClass} mb-4`}>
-          <div className="flex items-end justify-between">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
             <div>
               <p className="text-[48px] font-semibold leading-none tabular-nums tracking-tight text-zinc-900 dark:text-zinc-50">
                 {Math.abs(Math.round(remaining)).toLocaleString(language)}
@@ -196,18 +218,18 @@ export function TodayPage() {
 
       <div className="space-y-3">
         {MEAL_SLOTS.map((meal) => {
-          const mealEntries = (entries ?? []).filter((e) => e.meal === meal)
+          const mealEntries = rows.filter((row) => row.meal === meal)
           const mealCalories = Math.round(mealEntries.reduce((sum, e) => sum + e.nutrition.calories, 0))
           return (
             <section key={meal} className="overflow-hidden rounded-2xl bg-white shadow-sm shadow-black/[0.03] dark:bg-zinc-900">
               <div className="flex items-center justify-between px-3.5 py-3">
                 <h2 className="font-semibold text-zinc-800 dark:text-zinc-100">
-                  {t(`meal.${meal}`)}
+                  {t(`slot.${meal}`)}
                   {mealCalories > 0 && <span className="ml-2 text-sm font-normal tabular-nums text-zinc-400">{mealCalories} kcal</span>}
                 </h2>
                 <Link
                   to={`/today/add?meal=${meal}&date=${date}`}
-                  aria-label={t('today.addTo', { meal: t(`meal.${meal}`) })}
+                  aria-label={t('today.addTo', { meal: t(`slot.${meal}`) })}
                   className="tap flex h-8 w-8 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400"
                 >
                   <PlusIcon className="h-4 w-4" strokeWidth={2.25} />
@@ -216,16 +238,16 @@ export function TodayPage() {
               {mealEntries.map((entry) => (
                 <div key={entry.id} className="flex items-center gap-2 border-t border-black/[0.06] px-3.5 py-2.5 dark:border-white/[0.06]">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] text-zinc-800 dark:text-zinc-200">{entryName(entry)}</p>
+                    <p className="truncate text-[15px] text-zinc-800 dark:text-zinc-200">{entry.name}</p>
                     <p className="text-xs tabular-nums text-zinc-400 dark:text-zinc-500">
-                      {[entryDetail(entry), `P ${entry.nutrition.protein} · H ${entry.nutrition.carbs} · G ${entry.nutrition.fat}`]
+                      {[entry.detail, `P ${entry.nutrition.protein} · H ${entry.nutrition.carbs} · G ${entry.nutrition.fat}`]
                         .filter(Boolean)
                         .join(' · ')}
                     </p>
                   </div>
                   <span className="shrink-0 text-sm tabular-nums text-zinc-600 dark:text-zinc-300">{Math.round(entry.nutrition.calories)}</span>
                   <button
-                    onClick={() => db.diaryEntries.delete(entry.id)}
+                    onClick={entry.remove}
                     aria-label={t('today.remove')}
                     className="tap flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-zinc-300 hover:text-red-500 dark:text-zinc-600"
                   >

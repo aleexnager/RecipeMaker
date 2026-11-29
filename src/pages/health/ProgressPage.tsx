@@ -3,14 +3,14 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/database'
 import { ChevronLeftIcon } from '../../components/icons'
-import { cardClass } from '../../components/ui'
-import { ColumnChart, LineChart, type ChartPoint } from '../../components/charts'
+import { cardClass } from '../../components/formClasses'
+import { ColumnChart, LineChart, type ChartPoint } from '../../components/charts/TrendCharts'
 import { Meter } from '../../components/Meter'
 import { useI18n } from '../../lib/i18n/context'
 import { usePersonId } from '../../lib/currentUser'
-import { fromDayKey, lastDays, toDayKey } from '../../lib/dates'
+import { fromDateKey, lastDays, toDayKey } from '../../lib/dates'
 import { calculateTargets, goalProgress } from '../../lib/goals'
-import { sumNutrition, useCurrentWeight, useProfile } from '../../lib/health'
+import { intakeByDay, useCurrentWeight, useProfile } from '../../lib/health'
 
 export function ProgressPage() {
   const { t, language } = useI18n()
@@ -25,7 +25,7 @@ export function ProgressPage() {
     [person, days],
   )
 
-  const shortDate = (key: string) => fromDayKey(key).toLocaleDateString(language, { day: 'numeric', month: 'short' })
+  const shortDate = (key: string) => fromDateKey(key).toLocaleDateString(language, { day: 'numeric', month: 'short' })
   const targets = profile && currentWeight ? calculateTargets(profile, currentWeight) : null
   const progress = profile && currentWeight ? goalProgress(profile, currentWeight) : null
 
@@ -35,12 +35,20 @@ export function ProgressPage() {
     tooltip: `${shortDate(w.date)} · ${w.weightKg} kg`,
   }))
 
-  const byDay = useMemo(() => {
-    const map = new Map<string, NonNullable<typeof entries>>()
-    for (const entry of entries ?? []) map.set(entry.date, [...(map.get(entry.date) ?? []), entry])
-    return map
-  }, [entries])
-  const dailyTotals = days.map((day) => ({ day, totals: byDay.has(day) ? sumNutrition(byDay.get(day)!) : null }))
+  const recipeEntries = useLiveQuery(() => db.mealEntries.where('date').between(days[0], days.at(-1)!, true, true).toArray(), [days])
+  const recipes = useLiveQuery(() => db.recipes.toArray(), [])
+  const ingredients = useLiveQuery(() => db.ingredients.toArray(), [])
+  const byDay = useMemo(
+    () =>
+      intakeByDay(
+        recipeEntries ?? [],
+        entries ?? [],
+        new Map((recipes ?? []).map((r) => [r.id, r])),
+        new Map((ingredients ?? []).map((i) => [i.id, i])),
+      ),
+    [recipeEntries, entries, recipes, ingredients],
+  )
+  const dailyTotals = days.map((day) => ({ day, totals: byDay.get(day) ?? null }))
   const logged = dailyTotals.filter((d) => d.totals)
   const average = (key: 'calories' | 'protein' | 'carbs' | 'fat') =>
     logged.length ? Math.round(logged.reduce((sum, d) => sum + d.totals![key], 0) / logged.length) : 0
@@ -51,7 +59,7 @@ export function ProgressPage() {
   }))
 
   return (
-    <div className="px-4 pt-2 pb-6">
+    <div className="mx-auto max-w-3xl pt-2 pb-6">
       <header className="mb-4 flex items-center gap-1">
         <button
           onClick={() => navigate(-1)}

@@ -1,15 +1,14 @@
-import type { NutritionFacts, Unit } from './index'
+import type { MealSlot, NutritionFacts, Unit } from './index'
 
-/** Comidas del día en el diario. Claves neutras; etiqueta vía i18n ("meal.*"). */
-export const MEAL_SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'] as const
-export type MealSlot = (typeof MEAL_SLOTS)[number]
+export { MEAL_SLOTS, type MealSlot } from './index'
 
 /** Fecha local en formato AAAA-MM-DD (clave de día del diario). */
 export type DayKey = string
 
 /**
- * Algo comido un día concreto. Guarda una "foto" de la nutrición en el momento de registrarlo,
- * para que el historial no cambie si después se edita la receta o el ingrediente.
+ * Un alimento suelto o un registro rápido comido un día concreto (las recetas se registran en
+ * `MealEntry`, compartido con el calendario del panel). Guarda una "foto" de la nutrición en el
+ * momento de registrarlo, para que el historial no cambie si después se edita el ingrediente.
  */
 export interface DiaryEntry {
   id: string

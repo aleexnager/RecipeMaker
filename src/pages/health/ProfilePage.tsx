@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeftIcon } from '../../components/icons'
-import { cardClass, chipClass, fieldClass, labelClass, primaryButtonClass } from '../../components/ui'
+import { cardClass, chipClass, fieldClass, labelClass, primaryButtonClass } from '../../components/formClasses'
 import { useI18n } from '../../lib/i18n/context'
 import { usePersonId } from '../../lib/currentUser'
 import { logWeight, saveProfile, useCurrentWeight, useProfile } from '../../lib/health'
@@ -134,7 +134,7 @@ function ProfileForm({ person, profile, currentWeight }: { person: string; profi
   }
 
   return (
-    <div className="px-4 pt-2 pb-6">
+    <div className="mx-auto max-w-3xl pt-2 pb-6">
       <header className="mb-2 flex items-center gap-1">
         <button
           onClick={() => navigate(-1)}

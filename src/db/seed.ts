@@ -14,5 +14,7 @@ export async function ensureSeeded(): Promise<void> {
     if (alreadySeeded) return
     await db.tools.bulkAdd(buildSeedTools())
     await db.meta.put({ key: 'seeded', value: true })
+    // Instalación nueva: aún no se ha sembrado ninguna receta, así que syncCatalog las añadirá todas.
+    await db.meta.put({ key: 'seeded_recipe_keys', value: [] })
   })
 }

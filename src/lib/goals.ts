@@ -15,6 +15,11 @@
  *    grasa ~27 % de las calorías y el resto en hidratos.
  */
 
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../db/database'
+import { usePersonId } from './currentUser'
+import { DEFAULT_GOALS, type NutritionGoals } from '../types'
+
 export type Sex = 'male' | 'female'
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'high'
 export type GoalType = 'lose' | 'maintain' | 'gain'
@@ -152,4 +157,33 @@ export function goalProgress(profile: Profile, currentWeightKg: number): GoalPro
 export function bodyMassIndex(weightKg: number, heightCm: number): number {
   const meters = heightCm / 100
   return Math.round((weightKg / (meters * meters)) * 10) / 10
+}
+
+const GOALS_KEY = 'nutritionGoals'
+
+/**
+ * Objetivos diarios que usan el panel y el diario. Si la persona ha rellenado su perfil, se calculan
+ * a partir de él (peso más reciente incluido); si no, se usan los objetivos manuales guardados en
+ * `meta` desde Ajustes, o los valores por defecto.
+ */
+export function useGoals(): NutritionGoals & { fromProfile: boolean } {
+  const person = usePersonId()
+  const data = useLiveQuery(async () => {
+    const [manual, profile, weights] = await Promise.all([
+      db.meta.get(GOALS_KEY),
+      db.profiles.get(person),
+      db.weightEntries.where('person').equals(person).sortBy('date'),
+    ])
+    return { manual: manual?.value as Partial<NutritionGoals> | undefined, profile, weight: weights.at(-1)?.weightKg }
+  }, [person])
+
+  if (data?.profile) {
+    const targets = calculateTargets(data.profile, data.weight ?? data.profile.startWeightKg)
+    return { calories: targets.calories, protein: targets.protein, carbs: targets.carbs, fat: targets.fat, fromProfile: true }
+  }
+  return { ...DEFAULT_GOALS, ...(data?.manual ?? {}), fromProfile: false }
+}
+
+export async function saveGoals(goals: NutritionGoals): Promise<void> {
+  await db.meta.put({ key: GOALS_KEY, value: goals })
 }

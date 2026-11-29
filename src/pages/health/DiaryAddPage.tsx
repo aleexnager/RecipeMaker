@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/database'
 import { ChevronLeftIcon } from '../../components/icons'
-import { fieldBase, fieldClass, labelClass, primaryButtonClass } from '../../components/ui'
+import { fieldBase, fieldClass, labelClass, primaryButtonClass } from '../../components/formClasses'
 import { useI18n } from '../../lib/i18n/context'
 import { ingredientDisplayName, ingredientSearchText, recipeDisplayName, unitLabel } from '../../lib/i18n/labels'
 import { usePersonId } from '../../lib/currentUser'
@@ -77,7 +77,7 @@ export function DiaryAddPage() {
 
   async function handleAdd() {
     const base = { person, date, meal }
-    if (selectedRecipe) await logRecipe(base, selectedRecipe, Number(servings), ingredientsById)
+    if (selectedRecipe) await logRecipe(base, selectedRecipe, Number(servings))
     else if (selectedFood) await logIngredient(base, selectedFood, Number(quantity), unit, ingredientsById)
     else if (tab === 'quick' && preview) await logQuick(base, quickName.trim(), preview)
     navigate('/today')
@@ -95,7 +95,7 @@ export function DiaryAddPage() {
   ]
 
   return (
-    <div className="px-4 pt-2 pb-6">
+    <div className="mx-auto max-w-3xl pt-2 pb-6">
       <header className="mb-4 flex items-center gap-1">
         <button
           onClick={() => navigate(-1)}
@@ -105,7 +105,7 @@ export function DiaryAddPage() {
           <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.25} />
         </button>
         <h1 className="text-[19px] font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-          {t('diaryAdd.title', { meal: t(`meal.${meal}`).toLowerCase() })}
+          {t('diaryAdd.title', { meal: t(`slot.${meal}`).toLowerCase() })}
         </h1>
       </header>
 

@@ -204,6 +204,129 @@ export function MonitorIcon(props: IconProps) {
   )
 }
 
+export function ChevronRightIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 5l7 7-7 7" />
+    </Icon>
+  )
+}
+
+export function HomeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1v-8.5Z" />
+    </Icon>
+  )
+}
+
+export function CalendarIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.75" y="5.25" width="16.5" height="15" rx="2.5" />
+      <path d="M3.75 10h16.5M8 3.5v3.5M16 3.5v3.5" />
+    </Icon>
+  )
+}
+
+export function SettingsIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
+    </Icon>
+  )
+}
+
+export function FlameIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 21c3.6 0 6-2.5 6-6 0-3.8-3-6.2-4-10-2.5 2-3.2 4.3-3 6.3-1-.6-1.7-1.6-2-2.8C7.5 10 6 12.3 6 15c0 3.5 2.4 6 6 6Z" />
+    </Icon>
+  )
+}
+
+export function SparklesIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M11 4.5 12.6 9 17 10.5 12.6 12 11 16.5 9.4 12 5 10.5 9.4 9 11 4.5Z" />
+      <path d="M18 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z" />
+    </Icon>
+  )
+}
+
+export function ArrowRightIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </Icon>
+  )
+}
+
+export function UsersIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="9" cy="8.5" r="3.25" />
+      <path d="M3.5 19.5c.6-3 2.8-4.75 5.5-4.75s4.9 1.75 5.5 4.75" />
+      <path d="M15.5 5.6a3.25 3.25 0 0 1 0 5.8M17.5 14.9c1.6.6 2.7 2.2 3 4.6" />
+    </Icon>
+  )
+}
+
+/* ---- Iconos de categoría de utensilio ---- */
+
+export function PanIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <ellipse cx="9.5" cy="12" rx="6.5" ry="3.5" />
+      <path d="M3 12v1.5c0 1.9 2.9 3.5 6.5 3.5s6.5-1.6 6.5-3.5V12M15.7 11l5.3-2" />
+      <path d="M8 6.5c0-.8.6-1.2.6-2M11 6.5c0-.8.6-1.2.6-2" />
+    </Icon>
+  )
+}
+
+export function OvenIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="2.5" />
+      <path d="M3.5 8h17" />
+      <rect x="7" y="11" width="10" height="6.5" rx="1" />
+      <path d="M7 5.75h.01M10 5.75h.01" />
+    </Icon>
+  )
+}
+
+export function ApplianceIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 9.5h12v8a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3v-8Z" />
+      <path d="M5 9.5h14M9 9.5V7.5a3 3 0 0 1 6 0v2" />
+      <path d="M10 14h4" />
+    </Icon>
+  )
+}
+
+export function BlenderIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M7 3.5h10l-1.5 11h-7L7 3.5Z" />
+      <path d="M7.5 7.5h4M8 11h3.5" />
+      <rect x="6.5" y="14.5" width="11" height="6" rx="1.5" />
+      <path d="M12 17.5h.01" />
+    </Icon>
+  )
+}
+
+export function KnifeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M19.5 4.5 8.6 15.4l-2.3-.1c-.6 0-.9-.7-.5-1.2L16 3.9c1.1-.9 2.7-.6 3.5.6Z" />
+      <path d="M8.6 15.4 4.5 19.5" />
+    </Icon>
+  )
+}
+
 export function CartIcon(props: IconProps) {
   return (
     <Icon {...props}>
@@ -243,26 +366,10 @@ export function UserIcon(props: IconProps) {
   )
 }
 
-export function ChevronRightIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="m9 5 7 7-7 7" />
-    </Icon>
-  )
-}
-
 export function DropIcon(props: IconProps) {
   return (
     <Icon {...props}>
       <path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5Z" />
-    </Icon>
-  )
-}
-
-export function FlameIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M12 21a6.5 6.5 0 0 0 6.5-6.5c0-4-3-6.5-4-9.5-1.5 2-2 3.5-2.5 5-1-1-1.5-2-1.5-3.5-2.5 2-5 5.1-5 8A6.5 6.5 0 0 0 12 21Z" />
     </Icon>
   )
 }

@@ -78,7 +78,7 @@ export function ShoppingListPage() {
   }
 
   return (
-    <div className="px-4 pt-2">
+    <div className="mx-auto max-w-3xl pt-2">
       <header className="mb-5 flex items-center justify-between">
         <h1 className="text-[28px] font-bold tracking-tight text-zinc-900 dark:text-zinc-100">{t('shopping.title')}</h1>
         {currentUser.name && (

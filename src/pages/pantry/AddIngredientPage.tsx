@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/database'
 import { NutritionFieldsEditor } from '../../components/NutritionFieldsEditor'
-import { CameraIcon, ChevronLeftIcon } from '../../components/icons'
+import { CameraIcon } from '../../components/icons'
+import { Segmented, SubHeader } from '../../components/ui'
+import { btnPrimary } from '../../components/uiClasses'
 import { useI18n } from '../../lib/i18n/context'
 import { categoryLabel, ingredientDisplayName, ingredientSearchText, unitLabel } from '../../lib/i18n/labels'
 
@@ -17,10 +19,7 @@ import { useCurrentUser } from '../../lib/currentUser'
 import { addToShoppingList } from '../../lib/shoppingList'
 import { EMPTY_NUTRITION, INGREDIENT_CATEGORIES, type Ingredient, type IngredientCategory, type Unit } from '../../types'
 
-const fieldClass =
-  'w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-[15px] shadow-sm shadow-black/[0.03] outline-none ring-1 ring-black/[0.04] focus:ring-2 focus:ring-brand-500 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/[0.06]'
-
-const labelClass = 'mb-1.5 block px-1 text-[13px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400'
+const labelClass = 'eyebrow mb-2 block px-1'
 
 type Mode = 'existing' | 'new'
 
@@ -137,6 +136,7 @@ export function AddIngredientPage({ target = 'pantry' }: { target?: 'pantry' | '
     }
 
     if (!qty || qty <= 0) return
+
     await db.pantryItems.add({
       id: newId(),
       ingredientId: selectedIngredient.id,
@@ -187,41 +187,33 @@ export function AddIngredientPage({ target = 'pantry' }: { target?: 'pantry' | '
   }
 
   return (
-    <div className="px-4 pt-2 pb-4">
-      <header className="mb-4 flex items-center gap-1">
-        <button
-          onClick={() => navigate(-1)}
-          aria-label={t('recipeDetail.backAria')}
-          className="tap -ml-1.5 flex h-8 w-8 items-center justify-center rounded-full text-brand-600 dark:text-brand-400"
-        >
-          <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.25} />
-        </button>
-        <h1 className="text-[19px] font-bold tracking-tight text-zinc-900 dark:text-zinc-100">{forShopping ? t('addIngredient.titleShopping') : t('addIngredient.title')}</h1>
-      </header>
+    <div className="mx-auto max-w-2xl pb-4">
+      <SubHeader title={forShopping ? t('addIngredient.titleShopping') : t('addIngredient.title')} />
 
       <button
         type="button"
         onClick={() => setScannerOpen(true)}
-        className="tap mb-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 py-3.5 text-[16px] font-semibold text-white shadow-sm shadow-brand-600/20"
+        className="tap card mb-4 flex w-full items-center gap-4 p-4 text-left"
       >
-        <CameraIcon className="h-5 w-5" strokeWidth={2} />
-        {t('addIngredient.scanButton')}
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-white">
+          <CameraIcon className="h-6 w-6" strokeWidth={1.9} />
+        </span>
+        <span>
+          <span className="block text-[16px] font-bold text-zinc-900 dark:text-white">{t('addIngredient.scanButton')}</span>
+          <span className="block text-[13px] text-zinc-500 dark:text-zinc-400">{t('addIngredient.scanHint')}</span>
+        </span>
       </button>
-      {scanStatus && <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">{scanStatus}</p>}
+      {scanStatus && <p className="mb-4 rounded-2xl bg-brand-50 px-4 py-3 text-[14px] font-medium text-brand-800 dark:bg-brand-900/30 dark:text-brand-200">{scanStatus}</p>}
 
-      <div className="mb-5 flex rounded-xl bg-zinc-200/60 p-1 text-sm font-medium dark:bg-zinc-800/70">
-        <button
-          className={`tap flex-1 rounded-lg py-2 ${mode === 'existing' ? 'bg-white shadow-sm dark:bg-zinc-700 dark:text-zinc-100' : 'text-zinc-500 dark:text-zinc-400'}`}
-          onClick={() => setMode('existing')}
-        >
-          {t('addIngredient.tabExisting')}
-        </button>
-        <button
-          className={`tap flex-1 rounded-lg py-2 ${mode === 'new' ? 'bg-white shadow-sm dark:bg-zinc-700 dark:text-zinc-100' : 'text-zinc-500 dark:text-zinc-400'}`}
-          onClick={() => setMode('new')}
-        >
-          {t('addIngredient.tabNew')}
-        </button>
+      <div className="mb-5">
+        <Segmented
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'existing', label: t('addIngredient.tabExisting') },
+            { value: 'new', label: t('addIngredient.tabNew') },
+          ]}
+        />
       </div>
 
       {mode === 'existing' ? (
@@ -231,11 +223,11 @@ export function AddIngredientPage({ target = 'pantry' }: { target?: 'pantry' | '
             placeholder={t('addIngredient.searchPlaceholder')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className={fieldClass}
+            className="field"
           />
-          <div className="max-h-64 overflow-y-auto rounded-2xl bg-white shadow-sm shadow-black/[0.03] dark:bg-zinc-900">
+          <div className="card max-h-72 overflow-y-auto">
             {filteredIngredients.length === 0 && (
-              <p className="p-3.5 text-sm text-zinc-500 dark:text-zinc-400">{t('addIngredient.noMatches')}</p>
+              <p className="p-4 text-sm text-zinc-500 dark:text-zinc-400">{t('addIngredient.noMatches')}</p>
             )}
             {filteredIngredients.map((ing, index) => (
               <button
@@ -244,7 +236,7 @@ export function AddIngredientPage({ target = 'pantry' }: { target?: 'pantry' | '
                   setSelectedIngredientId(ing.id)
                   setQuantityUnit(ing.defaultUnit)
                 }}
-                className={`block w-full px-3.5 py-2.5 text-left ${index > 0 ? 'border-t border-black/[0.06] dark:border-white/[0.06]' : ''} ${
+                className={`block w-full px-4 py-3 text-left ${index > 0 ? 'border-t hairline' : ''} ${
                   selectedIngredientId === ing.id ? 'bg-brand-50 dark:bg-brand-900/30' : ''
                 }`}
               >
@@ -265,7 +257,7 @@ export function AddIngredientPage({ target = 'pantry' }: { target?: 'pantry' | '
                   min={0}
                   value={quantity}
                   onChange={(e) => setQuantity(e.target.value)}
-                  className={fieldClass}
+                  className="field"
                 />
               </label>
               <label className="text-sm">
@@ -273,7 +265,7 @@ export function AddIngredientPage({ target = 'pantry' }: { target?: 'pantry' | '
                 <select
                   value={quantityUnit}
                   onChange={(e) => setQuantityUnit(e.target.value as Unit)}
-                  className={fieldClass}
+                  className="field"
                 >
                   <option value="g">{unitLabel('g', t)}</option>
                   <option value="ml">{unitLabel('ml', t)}</option>
@@ -287,7 +279,7 @@ export function AddIngredientPage({ target = 'pantry' }: { target?: 'pantry' | '
             type="button"
             disabled={!selectedIngredient || (!forShopping && !Number(quantity))}
             onClick={handleAddExisting}
-            className="tap w-full rounded-2xl bg-brand-600 py-3.5 text-[16px] font-semibold text-white shadow-sm shadow-brand-600/20 disabled:opacity-40 dark:disabled:opacity-30"
+            className={`${btnPrimary} w-full`}
           >
             {forShopping ? t('addIngredient.addToShopping') : t('addIngredient.addToPantry')}
           </button>
@@ -296,17 +288,17 @@ export function AddIngredientPage({ target = 'pantry' }: { target?: 'pantry' | '
         <div className="space-y-4">
           <label className="block text-sm">
             <span className={labelClass}>{t('field.name')}</span>
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)} className={fieldClass} />
+            <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="field" />
           </label>
 
           <label className="block text-sm">
             <span className={labelClass}>{t('field.brand')}</span>
-            <input type="text" value={brand} onChange={(e) => setBrand(e.target.value)} className={fieldClass} />
+            <input type="text" value={brand} onChange={(e) => setBrand(e.target.value)} className="field" />
           </label>
 
           <label className="block text-sm">
             <span className={labelClass}>{t('field.category')}</span>
-            <select value={category} onChange={(e) => setCategory(e.target.value as IngredientCategory)} className={fieldClass}>
+            <select value={category} onChange={(e) => setCategory(e.target.value as IngredientCategory)} className="field">
               {INGREDIENT_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
                   {categoryLabel(c, t)}
@@ -317,7 +309,7 @@ export function AddIngredientPage({ target = 'pantry' }: { target?: 'pantry' | '
 
           <label className="block text-sm">
             <span className={labelClass}>{t('addIngredient.defaultUnitLabel')}</span>
-            <select value={defaultUnit} onChange={(e) => setDefaultUnit(e.target.value as Unit)} className={fieldClass}>
+            <select value={defaultUnit} onChange={(e) => setDefaultUnit(e.target.value as Unit)} className="field">
               <option value="g">{t('unitOption.grams')}</option>
               <option value="ml">{t('unitOption.milliliters')}</option>
               <option value="unit">{t('unitOption.units')}</option>
@@ -326,7 +318,7 @@ export function AddIngredientPage({ target = 'pantry' }: { target?: 'pantry' | '
 
           <label className="block text-sm">
             <span className={labelClass}>{t('addIngredient.genericLabel')}</span>
-            <select value={genericChoice} onChange={(e) => setGenericChoice(e.target.value)} className={fieldClass}>
+            <select value={genericChoice} onChange={(e) => setGenericChoice(e.target.value)} className="field">
               <option value={GENERIC_AUTO}>
                 {suggestedGeneric
                   ? t('addIngredient.genericSuggested', { name: ingredientDisplayName(suggestedGeneric, language) })
@@ -354,7 +346,7 @@ export function AddIngredientPage({ target = 'pantry' }: { target?: 'pantry' | '
               min={0}
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
-              className={fieldClass}
+              className="field"
             />
           </label>
 
@@ -362,7 +354,7 @@ export function AddIngredientPage({ target = 'pantry' }: { target?: 'pantry' | '
             type="button"
             disabled={!name.trim()}
             onClick={handleCreateNew}
-            className="tap w-full rounded-2xl bg-brand-600 py-3.5 text-[16px] font-semibold text-white shadow-sm shadow-brand-600/20 disabled:opacity-40 dark:disabled:opacity-30"
+            className={`${btnPrimary} w-full`}
           >
             {forShopping ? t('addIngredient.createAndAddToShopping') : t('addIngredient.createButton')}
           </button>

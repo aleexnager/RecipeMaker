@@ -3,6 +3,11 @@ import type { Dictionary } from './dictionary'
 /** Textos de la parte de nutrición y seguimiento (perfil, diario, progreso, objetivos de recetas). */
 export const healthEs: Dictionary = {
   'nav.today': 'Hoy',
+  'nav.shopping': 'Compra',
+  'settings.goalsFromProfile': ({ kcal }) => `Calculados a partir de tu perfil: ${kcal} kcal al día.`,
+  'settings.editProfile': 'Editar mi perfil y objetivo',
+  'settings.calculateFromProfile': 'Calcular con mi peso, altura y actividad',
+  'dashboard.openDiary': 'Abrir diario de hoy',
 
   // Objetivos / dietas de recetas
   'dietTag.balanced': 'Equilibrada',
@@ -165,6 +170,11 @@ export const healthEs: Dictionary = {
 
 export const healthEn: Dictionary = {
   'nav.today': 'Today',
+  'nav.shopping': 'Shopping',
+  'settings.goalsFromProfile': ({ kcal }) => `Calculated from your profile: ${kcal} kcal per day.`,
+  'settings.editProfile': 'Edit my profile and goal',
+  'settings.calculateFromProfile': 'Calculate from my weight, height and activity',
+  'dashboard.openDiary': "Open today's diary",
 
   'dietTag.balanced': 'Balanced',
   'dietTag.muscle_gain': 'Muscle gain',
