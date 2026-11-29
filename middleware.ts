@@ -19,8 +19,12 @@ import { next } from '@vercel/functions'
  */
 
 export const config = {
-  // Todo pasa por aquí salvo lo que el navegador pide sin cookies (manifest e icono de la PWA).
-  matcher: ['/((?!favicon\\.svg|manifest\\.webmanifest|robots\\.txt).*)'],
+  // Se protegen las páginas (HTML) y /auth/*. Quedan fuera los ficheros estáticos de la app y de su
+  // service worker: no contienen datos (todo lo del usuario vive en su dispositivo) y, si se bloquean,
+  // una app ya instalada no puede descargar su actualización y se queda para siempre en la versión
+  // antigua, que además no sabe pedir login. La versión nueva comprueba la sesión al arrancar
+  // (/auth/me) y redirige al login si no la hay.
+  matcher: ['/((?!index\\.html$|assets/|sw\\.js|workbox-[^/]+\\.js|registerSW\\.js|favicon\\.svg|manifest\\.webmanifest|robots\\.txt).*)'],
 }
 
 const SESSION_COOKIE = 'rm_session'
@@ -215,7 +219,11 @@ export default async function middleware(request: Request): Promise<Response> {
   if (!config) {
     return new Response(
       'RecipeMaker: acceso no configurado. Define APP_USERS y AUTH_SECRET (32+ caracteres) en las variables de entorno de Vercel y vuelve a desplegar.',
-      { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } },
+      {
+        status: 503,
+        // La app instalada lo detecta en /auth/me y se bloquea en vez de funcionar sin control de acceso.
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-RecipeMaker-Auth': 'unconfigured' },
+      },
     )
   }
 
