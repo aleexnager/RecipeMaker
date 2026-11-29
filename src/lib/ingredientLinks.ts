@@ -1,5 +1,6 @@
 import type { Ingredient, Unit } from '../types'
 import { seedIngredientTranslations } from './i18n/seedContent'
+import { CATALOG_INGREDIENTS_BY_KEY } from '../db/catalog/ingredients'
 
 /**
  * Vínculo producto → ingrediente genérico.
@@ -40,7 +41,7 @@ export function isGenericIngredient(ingredient: Ingredient): boolean {
   return !ingredient.barcode && !ingredient.brand && !ingredient.genericId
 }
 
-/** Todos los nombres con los que se conoce un ingrediente genérico (literal y traducciones). */
+/** Todos los nombres con los que se conoce un ingrediente genérico (literal, traducciones y alias comerciales). */
 function knownNames(ingredient: Ingredient): string[] {
   const names = [ingredient.name]
   if (ingredient.seedKey) {
@@ -48,16 +49,24 @@ function knownNames(ingredient: Ingredient): string[] {
       const translated = byKey[ingredient.seedKey]?.name
       if (translated) names.push(translated)
     }
+    names.push(...(CATALOG_INGREDIENTS_BY_KEY.get(ingredient.seedKey)?.aliases ?? []))
   }
   return names
 }
 
+/** Genérico por defecto en categorías donde casi todo producto es lo mismo (p.ej. cualquier caja de huevos). */
+const CATEGORY_DEFAULT_SEED_KEY: Partial<Record<Ingredient['category'], string>> = {
+  eggs: 'egg',
+}
+
 /**
  * Sugiere el ingrediente genérico al que equivale un producto, a partir de su nombre y categoría.
- * Conservador a propósito: exige que todas las palabras significativas del genérico aparezcan en
- * el nombre del producto (así "Aceite de girasol" no se confunde con "Aceite de oliva virgen extra")
- * y que la categoría coincida. Ante la duda no vincula: el usuario puede elegirlo a mano.
- * Como respaldo, si la categoría solo tiene un genérico y es de producto único (huevos), lo usa.
+ * Conservador a propósito: exige que todas las palabras significativas de un nombre o alias del
+ * genérico aparezcan en el nombre del producto (así "Aceite de girasol" no se confunde con "Aceite de
+ * oliva virgen extra"). Si la coincidencia es de una sola palabra, además la categoría debe coincidir
+ * ("Tomate frito" es salsa, no tomate). Gana la coincidencia más específica (más palabras).
+ * Ante la duda no vincula: el usuario puede elegirlo a mano.
+ * Como respaldo, en categorías de producto único (huevos) usa el genérico por defecto.
  */
 export function suggestGenericIngredient(
   product: Pick<Ingredient, 'id' | 'name' | 'category'>,
@@ -68,24 +77,26 @@ export function suggestGenericIngredient(
 
   let best: { ingredient: Ingredient; score: number } | undefined
   for (const generic of generics) {
-    // La categoría también debe coincidir ("Tomate frito" es salsa, no tomate), salvo que el producto
-    // venga sin categorizar, algo habitual en Open Food Facts.
-    if (product.category !== 'other' && generic.category !== product.category) continue
+    // Productos sin categorizar (habitual en Open Food Facts) no se penalizan por categoría.
+    const sameCategory = product.category === 'other' || generic.category === product.category
     for (const name of knownNames(generic)) {
       const genericTokens = tokens(name)
       if (genericTokens.length === 0 || !genericTokens.every((token) => productTokens.has(token))) continue
-      // Más palabras coincidentes = coincidencia más específica.
-      const score = genericTokens.length
+      if (genericTokens.length < 2 && !sameCategory) continue
+      // Más palabras coincidentes = coincidencia más específica; la misma categoría desempata.
+      const score = genericTokens.length * 2 + (sameCategory ? 1 : 0)
       if (!best || score > best.score) best = { ingredient: generic, score }
     }
   }
   if (best) return best.ingredient
 
-  const SINGLE_PRODUCT_CATEGORIES = new Set(['eggs'])
-  if (SINGLE_PRODUCT_CATEGORIES.has(product.category)) {
-    const sameCategory = generics.filter((i) => i.category === product.category)
-    if (sameCategory.length === 1) return sameCategory[0]
+  const defaultKey = CATEGORY_DEFAULT_SEED_KEY[product.category]
+  if (defaultKey) {
+    const byKey = generics.find((i) => i.seedKey === defaultKey)
+    if (byKey) return byKey
   }
+  const sameCategory = generics.filter((i) => i.category === product.category)
+  if (product.category === 'eggs' && sameCategory.length === 1) return sameCategory[0]
   return undefined
 }
 

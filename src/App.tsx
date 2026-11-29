@@ -9,6 +9,7 @@ import { RecipeDetailPage } from './pages/recipes/RecipeDetailPage'
 import { RecipeEditorPage } from './pages/recipes/RecipeEditorPage'
 import { ensureSeeded } from './db/seed'
 import { runMigrations } from './db/migrations'
+import { syncCatalog } from './db/catalogSync'
 import { verifySession } from './lib/currentUser'
 import { ShoppingListPage } from './pages/shopping/ShoppingListPage'
 
@@ -16,7 +17,9 @@ function App() {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    const prepareData = ensureSeeded().then(() => runMigrations())
+    const prepareData = ensureSeeded()
+      .then(() => runMigrations())
+      .then(() => syncCatalog())
     Promise.allSettled([prepareData, verifySession()]).then(() => setReady(true))
   }, [])
 

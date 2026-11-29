@@ -49,6 +49,11 @@ export function useCurrentUser() {
   return useSyncExternalStore(subscribe, () => state)
 }
 
+/** Identificador de la persona para perfil y diario: su nombre, o 'local' si aún no lo ha dado. */
+export function usePersonId(): string {
+  return useCurrentUser().name ?? 'local'
+}
+
 /** Nombre elegido en el dispositivo cuando no hay login de servidor. */
 export function setLocalUserName(name: string) {
   const trimmed = name.trim()

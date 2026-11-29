@@ -1,4 +1,5 @@
 import type { Language } from './types'
+import { healthEn, healthEs } from './healthDictionary'
 
 export type TranslateParams = Record<string, string | number>
 export type DictionaryValue = string | ((params: TranslateParams) => string)
@@ -498,4 +499,7 @@ const en: Dictionary = {
   'tool.kitchen_thermometer': 'Kitchen thermometer',
 }
 
-export const translations: Record<Language, Dictionary> = { es, en }
+export const translations: Record<Language, Dictionary> = {
+  es: { ...es, ...healthEs },
+  en: { ...en, ...healthEn },
+}

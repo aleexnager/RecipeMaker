@@ -73,6 +73,8 @@ export interface Ingredient {
   genericId?: string
   /** Peso medio de una unidad (p.ej. un huevo ≈ 60 g), para convertir entre "ud." y gramos/ml. */
   gramsPerUnit?: number
+  /** Dieta más restrictiva compatible (solo en el catálogo de ejemplo). */
+  diet?: 'vegan' | 'vegetarian' | 'omnivore'
 }
 
 /** Una unidad de ingrediente que el usuario tiene físicamente en su despensa. */
@@ -148,6 +150,11 @@ export const RECIPE_CATEGORIES = [
 
 export type RecipeCategoryTag = (typeof RECIPE_CATEGORIES)[number]
 
+/** Objetivo o tipo de dieta al que se orienta una receta. Claves neutras; ver INGREDIENT_CATEGORIES. */
+export const DIET_TAGS = ['balanced', 'muscle_gain', 'weight_loss', 'vegetarian', 'vegan', 'cheat_day'] as const
+
+export type DietTag = (typeof DIET_TAGS)[number]
+
 export interface Recipe {
   id: string
   name: string
@@ -159,6 +166,8 @@ export interface Recipe {
   steps: RecipeStep[]
   toolIds: string[]
   categories: RecipeCategoryTag[]
+  /** Objetivos/dietas (ganar músculo, perder peso, vegana…). Ausente en recetas antiguas. */
+  dietTags?: DietTag[]
   imageUrl?: string
   createdAt: number
   /** Presente solo en las recetas de ejemplo: clave para mostrar nombre/descripción/pasos traducidos. */
