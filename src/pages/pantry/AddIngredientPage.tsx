@@ -127,7 +127,7 @@ export function AddIngredientPage() {
   }
 
   return (
-    <div className="px-4 pb-4">
+    <div className="mx-auto max-w-2xl pb-4">
       <SubHeader title={t('addIngredient.title')} />
 
       <button

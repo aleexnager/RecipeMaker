@@ -30,11 +30,11 @@ export function ToolsPage() {
   const visible = view === 'owned' ? tools.filter((tool) => tool.owned) : tools
 
   return (
-    <div className="px-4">
+    <div>
       <PageHeader title={t('tools.title')} subtitle={t('tools.summary', { owned: ownedCount, total })} />
 
       {ownedCount === 0 ? (
-        <div className="card mb-6 overflow-hidden p-5">
+        <div className="card mb-6 overflow-hidden p-5 md:max-w-xl">
           <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-600 text-white">
             <SparklesIcon className="h-6 w-6" />
           </div>
@@ -47,7 +47,7 @@ export function ToolsPage() {
         </div>
       ) : (
         <section className="mb-6">
-          <div className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1">
+          <div className="no-scrollbar bleed flex gap-2.5 overflow-x-auto pb-1 md:mx-0 md:grid md:grid-cols-5 md:overflow-visible md:px-0">
             {categories.map((category) => {
               const inCategory = tools.filter((tool) => tool.category === category)
               const count = inCategory.filter((tool) => tool.owned).length
@@ -56,7 +56,7 @@ export function ToolsPage() {
                 <button
                   key={category}
                   onClick={() => setWizard({ open: true, category })}
-                  className="tap card flex w-[132px] shrink-0 flex-col items-start gap-3 p-3.5 text-left"
+                  className="tap card flex w-[132px] shrink-0 flex-col items-start gap-3 p-3.5 text-left md:w-auto"
                 >
                   <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${tint}`}>
                     <Icon className="h-5 w-5" />
@@ -76,7 +76,7 @@ export function ToolsPage() {
           </div>
           <button
             onClick={() => setWizard({ open: true })}
-            className="tap mt-3 flex w-full items-center justify-between rounded-[20px] bg-zinc-900 px-4 py-3.5 text-left text-white dark:bg-white dark:text-zinc-900"
+            className="tap mt-3 flex w-full items-center justify-between md:w-auto md:min-w-[22rem] md:gap-6 rounded-[20px] bg-zinc-900 px-4 py-3.5 text-left text-white dark:bg-white dark:text-zinc-900"
           >
             <span className="flex items-center gap-2.5 text-[14px] font-semibold">
               <SparklesIcon className="h-4.5 w-4.5" />
@@ -87,7 +87,7 @@ export function ToolsPage() {
         </section>
       )}
 
-      <div className="mb-4">
+      <div className="mb-4 md:max-w-sm">
         <Segmented
           value={view}
           onChange={setView}
@@ -109,7 +109,7 @@ export function ToolsPage() {
             return (
               <section key={category}>
                 <h2 className="eyebrow mb-2.5 px-1">{toolCategoryLabel(category, t)}</h2>
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                   {items.map((tool) => (
                     <div key={tool.id} className="relative">
                       <ToolTile tool={tool} selected={tool.owned} onToggle={() => db.tools.update(tool.id, { owned: !tool.owned })} />

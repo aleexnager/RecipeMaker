@@ -74,7 +74,7 @@ export function RecipeDetailPage() {
 
   if (!recipe) {
     return (
-      <div className="px-4 pt-4">
+      <div className="pt-4">
         <p className="text-zinc-500 dark:text-zinc-400">{t('recipeDetail.notFound')}</p>
         <Link to="/recipes" className="font-semibold text-brand-700 dark:text-brand-300">
           {t('recipeDetail.backToRecipes')}
@@ -101,7 +101,7 @@ export function RecipeDetailPage() {
   const perServing = nutrition?.perServing
 
   return (
-    <div className="px-4 pb-4">
+    <div className="mx-auto max-w-5xl pb-4">
       <SubHeader
         actions={
           <Link to={`/recipes/${recipe.id}/edit`} aria-label={t('recipeDetail.editAria')} className={iconBtn}>
@@ -110,6 +110,8 @@ export function RecipeDetailPage() {
         }
       />
 
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-start lg:gap-10">
+      <div>
       <section className="mb-5 flex items-start gap-4">
         <RecipeThumb recipe={recipe} size="lg" />
         <div className="min-w-0 flex-1 pt-1">
@@ -154,7 +156,7 @@ export function RecipeDetailPage() {
         </section>
       )}
 
-      <button onClick={() => setPlanOpen(true)} className={`${btnAccent} mb-2 w-full`}>
+      <button onClick={() => setPlanOpen(true)} className={`${btnAccent} mb-2 w-full md:w-auto md:px-8 lg:w-full`}>
         <CalendarIcon className="h-5 w-5" />
         {t('plan.addToPlan')}
       </button>
@@ -243,7 +245,10 @@ export function RecipeDetailPage() {
         </section>
       )}
 
-      <section className="mb-6">
+      </div>
+
+      <div>
+      <section className="mb-6 lg:mt-1">
         <h2 className="mb-2.5 px-1 text-[17px] font-bold tracking-tight text-zinc-900 dark:text-white">{t('recipeDetail.stepsHeading')}</h2>
         <ol className="space-y-2.5">
           {displaySteps.map((step, index) => (
@@ -258,12 +263,12 @@ export function RecipeDetailPage() {
       </section>
 
       {nutrition && (
-        <details className="group card mb-6 overflow-hidden">
+        <details className="group card @container mb-6 overflow-hidden">
           <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 text-[15px] font-bold text-zinc-900 dark:text-white">
             {t('recipeDetail.nutritionDetails')}
             <ChevronDownIcon className="h-4.5 w-4.5 text-zinc-400 transition-transform group-open:rotate-180" strokeWidth={2.25} />
           </summary>
-          <div className="grid grid-cols-1 gap-3 border-t hairline p-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 border-t hairline p-3 @lg:grid-cols-2">
             <NutritionLabel facts={nutrition.perServing} title={t('recipeDetail.perServingTitle', { servings: effectiveServings })} />
             <NutritionLabel facts={nutrition.total} title={t('recipeDetail.totalTitle')} />
           </div>
@@ -274,6 +279,9 @@ export function RecipeDetailPage() {
         <TrashIcon className="h-4 w-4" strokeWidth={2} />
         {t('recipeDetail.deleteButton')}
       </button>
+
+      </div>
+      </div>
 
       {planOpen && (
         <PlanMealSheet

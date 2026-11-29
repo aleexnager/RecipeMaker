@@ -226,6 +226,7 @@ const es: Dictionary = {
   'tool.kitchen_thermometer': 'Termómetro de cocina',
   // ---- Rediseño: navegación, ajustes y panel de control ----
   'nav.dashboard': 'Panel',
+  'nav.main': 'Navegación principal',
   'nutrition.carbsShort': 'Hidratos',
   'common.close': 'Cerrar',
 
@@ -570,6 +571,7 @@ const en: Dictionary = {
   'tool.baking_pan': 'Baking pan',
   'tool.kitchen_thermometer': 'Kitchen thermometer',
   'nav.dashboard': 'Home',
+  'nav.main': 'Main navigation',
   'nutrition.carbsShort': 'Carbs',
   'common.close': 'Close',
 

@@ -43,7 +43,7 @@ export function PantryPage() {
   }
 
   return (
-    <div className="px-4">
+    <div>
       <PageHeader
         title={t('nav.pantry')}
         subtitle={t('pantry.count', { count: pantryItems?.length ?? 0 })}
@@ -56,7 +56,7 @@ export function PantryPage() {
       />
 
       {pantryItems?.length === 0 && (
-        <EmptyState
+        <div className="md:mx-auto md:max-w-md"><EmptyState
           icon={<BasketIcon className="h-7 w-7" strokeWidth={1.75} />}
           title={t('pantry.emptyTitle')}
           hint={t('pantry.emptyHint')}
@@ -65,12 +65,12 @@ export function PantryPage() {
               {t('pantry.emptyCta')}
             </Link>
           }
-        />
+        /></div>
       )}
 
-      <div className="space-y-6">
+      <div className="gap-5 lg:columns-2">
         {grouped.map(([category, items]) => (
-          <section key={category}>
+          <section key={category} className="mb-6 break-inside-avoid">
             <h2 className="eyebrow mb-2.5 px-1">{categoryLabel(category, t)}</h2>
             <ul className="card divide-y divide-black/[0.05] overflow-hidden dark:divide-white/[0.06]">
               {items.map((item) => {

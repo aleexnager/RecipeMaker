@@ -90,9 +90,9 @@ export function KitchenWizard({
   const selectedCount = tools.filter((tool) => selected.has(tool.id)).length
 
   return (
-    <div className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-canvas dark:bg-canvas-dark" role="dialog" aria-modal="true">
-      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col overflow-hidden">
-        <div className="safe-top px-5 pt-3">
+    <div className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-canvas md:items-center md:justify-center md:bg-black/35 md:p-6 md:backdrop-blur-[2px] dark:bg-canvas-dark md:dark:bg-black/60" role="dialog" aria-modal="true">
+      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col overflow-hidden md:h-[min(780px,88dvh)] md:max-w-3xl md:flex-none md:animate-pop-in md:rounded-[28px] md:bg-canvas md:shadow-2xl md:dark:bg-canvas-dark">
+        <div className="safe-top px-5 pt-3 md:px-8 md:pt-6">
           <div className="mb-4 flex items-center gap-3">
             <div className="flex-1">
               <StepProgress current={index} total={steps.length} />
@@ -104,19 +104,19 @@ export function KitchenWizard({
           <p className="eyebrow">{t('wizard.stepOf', { current: index + 1, total: steps.length })}</p>
         </div>
 
-        <div key={index} className="flex-1 animate-rise overflow-y-auto px-5 pb-6 pt-2">
+        <div key={index} className="flex-1 animate-rise overflow-y-auto px-5 pb-6 pt-2 md:px-8">
           {step.kind === 'intro' && (
             <>
               <h2 className="text-[26px] font-extrabold leading-tight tracking-[-0.02em] text-zinc-900 dark:text-white">
                 {t('wizard.introTitle')}
               </h2>
               <p className="mt-2 text-[15px] text-zinc-500 dark:text-zinc-400">{t('wizard.introHint')}</p>
-              <div className="mt-6 space-y-2.5">
+              <div className="mt-6 grid gap-2.5 md:grid-cols-3">
                 {(['basic', 'complete', 'empty'] as const).map((value) => (
                   <button
                     key={value}
                     onClick={() => applyPreset(value)}
-                    className={`tap flex w-full items-center gap-3.5 rounded-[22px] p-4 text-left ${
+                    className={`tap relative flex w-full items-center gap-3.5 rounded-[22px] p-4 text-left md:flex-col md:items-start ${
                       preset === value
                         ? 'bg-brand-50 shadow-[0_0_0_2px_var(--color-brand-500)] dark:bg-brand-900/30'
                         : 'card'
@@ -129,7 +129,7 @@ export function KitchenWizard({
                       <span className="block font-bold text-zinc-900 dark:text-white">{t(`wizard.preset.${value}`)}</span>
                       <span className="block text-[13px] text-zinc-500 dark:text-zinc-400">{t(`wizard.preset.${value}Hint`)}</span>
                     </span>
-                    {preset === value && <CheckIcon className="h-5 w-5 text-brand-600" strokeWidth={2.5} />}
+                    {preset === value && <CheckIcon className="h-5 w-5 shrink-0 text-brand-600 md:absolute md:right-4 md:top-4" strokeWidth={2.5} />}
                   </button>
                 ))}
               </div>
@@ -168,7 +168,7 @@ export function KitchenWizard({
                 {t('wizard.doneTitle')}
               </h2>
               <p className="mt-2 text-[15px] text-zinc-500 dark:text-zinc-400">{t('wizard.doneHint', { count: selectedCount })}</p>
-              <ul className="card mt-6 divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+              <ul className="card mt-6 divide-y md:max-w-lg divide-black/[0.05] dark:divide-white/[0.06]">
                 {TOOL_CATEGORIES.map((category) => {
                   const inCategory = tools.filter((tool) => tool.category === category)
                   if (inCategory.length === 0) return null
@@ -198,7 +198,7 @@ export function KitchenWizard({
           )}
         </div>
 
-        <div className="safe-bottom flex items-center gap-2.5 border-t hairline px-5 pt-3">
+        <div className="safe-bottom flex items-center gap-2.5 border-t hairline px-5 pt-3 md:px-8 md:pb-5">
           {index > 0 && (
             <button onClick={() => setIndex(index - 1)} className={btnSecondary}>
               {t('wizard.back')}
@@ -258,7 +258,7 @@ function CategoryStep({
           {allSelected ? t('wizard.selectNone') : t('wizard.selectAll')}
         </button>
       </div>
-      <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+      <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
         {tools.map((tool) => (
           <ToolTile key={tool.id} tool={tool} selected={selected.has(tool.id)} onToggle={() => onToggle(tool.id)} />
         ))}

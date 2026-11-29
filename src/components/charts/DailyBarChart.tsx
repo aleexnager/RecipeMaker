@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 export interface DailyBarDatum {
   key: string
@@ -27,8 +27,21 @@ export function DailyBarChart({
   onSelect?: (key: string) => void
 }) {
   const [hover, setHover] = useState<number | null>(null)
-  const width = 320
-  const height = 150
+  // El viewBox sigue al ancho real del contenedor: el texto mantiene su tamaño en cualquier pantalla.
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ width: 320, height: 150 })
+  useLayoutEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    // El SVG va en posición absoluta: su tamaño no influye en el del contenedor (sin bucles).
+    const update = () =>
+      setSize({ width: Math.max(240, Math.round(el.clientWidth)), height: Math.max(150, Math.round(el.clientHeight)) })
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  const { width, height } = size
   const top = 14
   const bottom = 22
   const plotH = height - top - bottom
@@ -44,8 +57,9 @@ export function DailyBarChart({
   const active = hover !== null ? data[hover] : null
 
   return (
-    <div className="relative">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full overflow-visible" role="img" aria-label={goalLabel}>
+    <div className="flex flex-1 flex-col">
+    <div className="relative min-h-[150px] flex-1" ref={containerRef}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="absolute inset-0 block overflow-visible" role="img" aria-label={goalLabel}>
         {ticks.map((tick) => (
           <g key={tick}>
             <line x1={0} x2={width} y1={y(tick)} y2={y(tick)} stroke="var(--chart-grid)" strokeWidth={1} />
@@ -96,14 +110,10 @@ export function DailyBarChart({
         <line x1={0} x2={width} y1={y(goal)} y2={y(goal)} stroke="var(--chart-axis)" strokeWidth={1.5} />
         <line x1={0} x2={width} y1={y(0)} y2={y(0)} stroke="var(--chart-axis)" strokeWidth={1} />
       </svg>
-      <p className="mt-2 flex items-center gap-2 text-[11.5px] font-medium text-zinc-500 dark:text-zinc-400">
-        <span className="h-px w-4" style={{ background: 'var(--chart-axis)', height: 2 }} aria-hidden="true" />
-        {goalLabel}
-      </p>
       {active && hover !== null && (
         <div
-          className="pointer-events-none absolute -top-2 z-10 -translate-x-1/2 -translate-y-full rounded-xl bg-zinc-900 px-2.5 py-1.5 text-center text-white shadow-lg dark:bg-white dark:text-zinc-900"
-          style={{ left: `${((hover + 0.5) / data.length) * 100}%` }}
+          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+8px)] rounded-xl bg-zinc-900 px-2.5 py-1.5 text-center text-white shadow-lg dark:bg-white dark:text-zinc-900"
+          style={{ left: `${((hover + 0.5) / data.length) * 100}%`, top: y(active.value) }}
         >
           <p className="whitespace-nowrap text-[11px] font-medium opacity-70">{active.fullLabel}</p>
           <p className="whitespace-nowrap text-[13px] font-bold tabular-nums">
@@ -111,6 +121,11 @@ export function DailyBarChart({
           </p>
         </div>
       )}
+    </div>
+      <p className="mt-2 flex items-center gap-2 text-[11.5px] font-medium text-zinc-500 dark:text-zinc-400">
+        <span className="h-px w-4" style={{ background: 'var(--chart-axis)', height: 2 }} aria-hidden="true" />
+        {goalLabel}
+      </p>
       <table className="sr-only">
         <tbody>
           {data.map((d) => (

@@ -49,7 +49,7 @@ export function ToolPicker({
             <SparklesIcon className="h-4 w-4" />
             {t('editor.toolsSuggested')}
           </p>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
             {pendingSuggestions.map((tool) => (
               <ToolTile key={tool.id} tool={tool} selected={false} onToggle={() => onToggle(tool.id)} note={note(tool)} />
             ))}
@@ -57,7 +57,7 @@ export function ToolPicker({
         </div>
       )}
 
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div className="no-scrollbar bleed flex gap-2 overflow-x-auto pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
         <button type="button" onClick={() => setActiveCategory('mine')} className={chipClass(activeCategory === 'mine')}>
           {t('tools.myKitchen')}
         </button>
@@ -82,7 +82,7 @@ export function ToolPicker({
           {t('tools.myKitchenEmpty')}
         </p>
       ) : (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
           {visible.map((tool) => (
             <ToolTile
               key={tool.id}

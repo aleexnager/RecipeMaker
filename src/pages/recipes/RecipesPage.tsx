@@ -60,7 +60,7 @@ export function RecipesPage() {
   }
 
   return (
-    <div className="px-4">
+    <div>
       <PageHeader
         title={t('nav.recipes')}
         subtitle={t('recipes.count', { count: recipes?.length ?? 0 })}
@@ -72,7 +72,7 @@ export function RecipesPage() {
         }
       />
 
-      <div className="relative mb-3">
+      <div className="relative mb-3 md:max-w-md">
         <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-zinc-400" strokeWidth={2} />
         <input
           type="text"
@@ -83,7 +83,7 @@ export function RecipesPage() {
         />
       </div>
 
-      <div className="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div className="no-scrollbar bleed mb-5 flex gap-2 overflow-x-auto pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
         <button onClick={() => setFiltersOpen(true)} className={chipClass(advancedCount > 0)}>
           <SettingsIcon className="h-4 w-4" />
           {t('recipes.filters')}
@@ -107,7 +107,7 @@ export function RecipesPage() {
       {matches.length === 0 ? (
         <p className="mt-10 text-center text-zinc-500 dark:text-zinc-400">{t('recipes.empty')}</p>
       ) : (
-        <ul className="space-y-2.5 pb-2">
+        <ul className="grid gap-2.5 pb-2 md:grid-cols-2 xl:grid-cols-3">
           {matches.map((match) => (
             <RecipeCard key={match.recipe.id} match={match} perServing={perServing.get(match.recipe.id)} />
           ))}
