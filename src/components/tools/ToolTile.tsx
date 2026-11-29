@@ -26,7 +26,7 @@ export function ToolTile({
       type="button"
       onClick={onToggle}
       aria-pressed={selected}
-      className={`tap relative flex min-h-[104px] flex-col items-start justify-between gap-3 rounded-[20px] p-3.5 text-left ${
+      className={`tap relative flex h-full min-h-[104px] w-full flex-col items-start justify-between gap-3 rounded-[20px] p-3.5 text-left ${
         selected
           ? 'bg-brand-50 shadow-[0_0_0_2px_var(--color-brand-500)] dark:bg-brand-900/30'
           : 'bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.06)] dark:bg-surface-dark dark:shadow-[0_0_0_1px_rgb(255_255_255/0.07)]'

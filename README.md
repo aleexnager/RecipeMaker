@@ -12,6 +12,7 @@ Web app (PWA) para gestionar tu despensa, tus utensilios de cocina y descubrir q
 - **Panel de control**: anillo de calorías del día frente a tu objetivo, progreso de proteínas, hidratos y grasas, gráfica semanal de kcal, calendario mensual para planificar comidas por franja (desayuno, comida, merienda, cena) y resumen del mes (media diaria, días en objetivo, reparto energético y recetas más repetidas).
 - **Planificación**: añade cualquier receta al calendario desde su ficha (día, franja y raciones) o desde el propio calendario.
 - **Cocina guiada**: asistente paso a paso para configurar tus utensilios (plantillas de partida y una pregunta por familia) y editor de recetas en cinco pasos que sugiere los utensilios a partir del texto de los pasos.
+- **Diseño adaptable**: móvil con barra de pestañas inferior, tablet con barra lateral compacta y escritorio con barra lateral completa, panel a dos columnas, ficha de receta a dos columnas y paneles emergentes centrados.
 - **Ajustes**: tema claro (por defecto), oscuro o del sistema, idioma y objetivos nutricionales diarios, todo en un único panel.
 
 ## Stack técnico

@@ -95,11 +95,12 @@ export function DashboardPage() {
   const remaining = Math.round(goals.calories - consumed)
 
   return (
-    <div className="px-4">
+    <div>
       <PageHeader title={t('dashboard.title')} subtitle={formatLongDay(new Date(), language)} />
 
+      <div className="grid gap-4 xl:grid-cols-2">
       {/* Hoy */}
-      <section className="card mb-4 p-5">
+      <section className="card @container p-5">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-[17px] font-bold tracking-tight text-zinc-900 dark:text-white">{t('dashboard.today')}</h2>
           <button
@@ -110,7 +111,7 @@ export function DashboardPage() {
             <ChevronRightIcon className="h-4 w-4" strokeWidth={2.25} />
           </button>
         </div>
-        <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-7">
+        <div className="flex flex-col items-center gap-5 @md:flex-row @md:items-center @md:gap-7">
           <CalorieRing
             value={consumed}
             goal={goals.calories}
@@ -143,7 +144,7 @@ export function DashboardPage() {
       </section>
 
       {/* Semana */}
-      <section className="card mb-4 p-5">
+      <section className="card flex flex-col p-5">
         <div className="mb-1 flex items-baseline justify-between">
           <h2 className="text-[17px] font-bold tracking-tight text-zinc-900 dark:text-white">{t('dashboard.thisWeek')}</h2>
           <span className="text-[12px] font-medium text-zinc-500 dark:text-zinc-400">{t('dashboard.kcalPerDay')}</span>
@@ -155,7 +156,7 @@ export function DashboardPage() {
             ).toLocaleString(),
           })}
         </p>
-        <div className="pt-2">
+        <div className="flex flex-1 flex-col pt-2">
           <DailyBarChart
             data={week}
             goal={goals.calories}
@@ -167,7 +168,7 @@ export function DashboardPage() {
       </section>
 
       {/* Calendario */}
-      <section className="card mb-4 p-5">
+      <section className="card p-5">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-[17px] font-bold tracking-tight text-zinc-900 dark:text-white">
             <CalendarIcon className="h-5 w-5 text-zinc-400" />
@@ -201,7 +202,7 @@ export function DashboardPage() {
       </section>
 
       {/* Resumen del mes */}
-      <section className="card mb-4 p-5">
+      <section className="card p-5">
         <h2 className="mb-4 text-[17px] font-bold tracking-tight text-zinc-900 dark:text-white">
           {t('dashboard.monthSummary')}
         </h2>
@@ -234,9 +235,11 @@ export function DashboardPage() {
         )}
       </section>
 
+      </div>
+
       <Link
         to="/recipes"
-        className="tap mb-4 flex items-center justify-between rounded-[20px] bg-zinc-900 px-5 py-4 text-white dark:bg-white dark:text-zinc-900"
+        className="tap mb-4 mt-4 flex items-center justify-between rounded-[20px] bg-zinc-900 px-5 py-4 text-white dark:bg-white dark:text-zinc-900"
       >
         <span className="text-[14px] font-semibold">{t('dashboard.browseRecipes')}</span>
         <ArrowRightIcon className="h-4.5 w-4.5" strokeWidth={2} />
@@ -322,7 +325,7 @@ function MonthCalendar({
   }, [entries])
 
   return (
-    <div>
+    <div className="@container">
       <div className="mb-1.5 grid grid-cols-7 text-center">
         {weekdayInitials(language).map((d, i) => (
           <span key={i} className="text-[11px] font-semibold text-zinc-400">
@@ -345,7 +348,7 @@ function MonthCalendar({
               onClick={() => onSelect(key)}
               title={meals ? `${Math.round(kcal)} kcal` : undefined}
               aria-label={`${formatLongDay(fromDateKey(key), language)}${meals ? `, ${Math.round(kcal)} kcal` : ''}`}
-              className={`tap flex aspect-[0.92] flex-col items-center justify-between rounded-[14px] px-1 pb-1.5 pt-1.5 ${
+              className={`tap flex aspect-[0.92] flex-col items-center justify-between rounded-[14px] px-1 pb-1.5 pt-1.5 @md:aspect-auto @md:h-[60px] ${
                 isToday
                   ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900'
                   : meals

@@ -162,7 +162,7 @@ export function RecipeEditorPage() {
   }
 
   return (
-    <div className="px-4 pb-32">
+    <div className="mx-auto max-w-3xl">
       <SubHeader title={isEditing ? t('editor.editTitle') : t('editor.newTitle')} />
 
       <div className="mb-6">
@@ -323,7 +323,7 @@ export function RecipeEditorPage() {
         )}
       </div>
 
-      <div className="safe-bottom fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-2xl gap-2.5 border-t hairline bg-canvas/90 px-4 pt-3 backdrop-blur-xl dark:bg-canvas-dark/90">
+      <div className="safe-bottom bleed sticky bottom-0 z-20 mt-8 flex gap-2.5 border-t hairline bg-canvas/90 pt-3 backdrop-blur-xl md:mx-0 md:rounded-[24px] md:border md:px-3 md:pb-3 dark:bg-canvas-dark/90">
         {stepIndex > 0 && (
           <button onClick={() => setStepIndex(stepIndex - 1)} className={btnSecondary}>
             {t('wizard.back')}
