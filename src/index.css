@@ -1,29 +1,85 @@
+@import '@fontsource-variable/plus-jakarta-sans/wght.css';
 @import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', system-ui, Roboto, Helvetica,
-    Arial, sans-serif;
+    'Plus Jakarta Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, Helvetica, Arial,
+    sans-serif;
 
-  /* Verde afín al system green de iOS: vivo pero no saturado, funciona igual de bien en claro y oscuro. */
-  --color-brand-50: #effcf3;
-  --color-brand-100: #d9f9e0;
-  --color-brand-200: #b3f1c1;
-  --color-brand-300: #7ce29c;
-  --color-brand-400: #46cb75;
-  --color-brand-500: #30d158;
-  --color-brand-600: #1fae44;
-  --color-brand-700: #1a8c39;
-  --color-brand-800: #196f31;
-  --color-brand-900: #155c2a;
+  /* Verde esmeralda fresco: acento único de la interfaz. */
+  --color-brand-50: #ecfdf3;
+  --color-brand-100: #d1fadf;
+  --color-brand-200: #a6f4c5;
+  --color-brand-300: #6ce9a6;
+  --color-brand-400: #32d583;
+  --color-brand-500: #12b76a;
+  --color-brand-600: #039855;
+  --color-brand-700: #027a48;
+  --color-brand-800: #05603a;
+  --color-brand-900: #054f31;
+
+  /* Superficies neutras cálidas (claro) y grafito (oscuro). */
+  --color-canvas: #f6f6f3;
+  --color-canvas-dark: #0e0e10;
+  --color-surface-dark: #18181b;
+
+  --animate-sheet-in: sheet-in 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-fade-in: fade-in 0.2s ease-out;
+  --animate-rise: rise 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/*
+ * Paleta de datos (macros). Tres primeros huecos categóricos validados para daltonismo
+ * en claro y oscuro: proteína azul, carbohidratos naranja, grasas aguamarina.
+ */
+:root {
+  --macro-protein: #257de0;
+  --macro-carbs: #f47230;
+  --macro-fat: #00b894;
+  --chart-grid: #e7e7e4;
+  --chart-axis: #c2c2bd;
+}
+.dark {
+  --macro-protein: #338ced;
+  --macro-carbs: #e76624;
+  --macro-fat: #00a888;
+  --chart-grid: #2a2a2e;
+  --chart-axis: #47474c;
 }
 
 html,
 body,
 #root {
-  height: 100%;
+  min-height: 100%;
 }
 
 * {
@@ -32,20 +88,18 @@ body,
 
 body {
   margin: 0;
-  background: #f2f2f7;
-  color: #1c1c1e;
+  background: var(--color-canvas);
+  color: #18181b;
   font-family: var(--font-sans);
-  letter-spacing: -0.01em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 .dark body {
-  background: #000000;
-  color: #f2f2f7;
+  background: var(--color-canvas-dark);
+  color: #f4f4f5;
 }
 
-/* Evita el parpadeo del selector nativo (fecha, hora, etc.) en modo oscuro. */
 .dark {
   color-scheme: dark;
 }
@@ -59,25 +113,100 @@ button:not(:disabled) {
   cursor: pointer;
 }
 
-/* Feedback táctil sutil, al estilo iOS, para toda superficie interactiva. */
+/* Feedback táctil sutil para toda superficie interactiva. */
 .tap {
   transition:
-    transform 0.15s cubic-bezier(0.25, 0.1, 0.25, 1),
-    opacity 0.15s ease,
-    background-color 0.15s ease;
+    transform 0.16s cubic-bezier(0.25, 0.1, 0.25, 1),
+    opacity 0.16s ease,
+    background-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease;
 }
 
 .tap:active {
-  transform: scale(0.96);
-  opacity: 0.85;
+  transform: scale(0.97);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---- Primitivas de interfaz compartidas ---- */
+
+@utility card {
+  border-radius: 1.5rem;
+  background: #ffffff;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.04),
+    0 1px 2px rgb(0 0 0 / 0.03);
+  :where(.dark) & {
+    background: var(--color-surface-dark);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
+  }
+}
+
+@utility field {
+  width: 100%;
+  border-radius: 0.9rem;
+  border: 0;
+  background: #ffffff;
+  padding: 0.7rem 0.95rem;
+  font-size: 15px;
+  outline: none;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.07);
+  transition: box-shadow 0.15s ease;
+  &:focus {
+    box-shadow: 0 0 0 2px var(--color-brand-500);
+  }
+  &::placeholder {
+    color: #a1a1aa;
+  }
+  :where(.dark) & {
+    background: var(--color-surface-dark);
+    color: #f4f4f5;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+  :where(.dark) &:focus {
+    box-shadow: 0 0 0 2px var(--color-brand-400);
+  }
+}
+
+@utility eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #71717a;
+  :where(.dark) & {
+    color: #a1a1aa;
+  }
+}
+
+@utility hairline {
+  border-color: rgb(0 0 0 / 0.06);
+  :where(.dark) & {
+    border-color: rgb(255 255 255 / 0.06);
+  }
 }
 
 @supports (padding: max(0px)) {
   .safe-bottom {
-    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
   }
 
   .safe-top {
     padding-top: max(0.5rem, env(safe-area-inset-top));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -5,10 +5,17 @@ import { db } from '../../db/database'
 import { calculateRecipeNutrition } from '../../lib/nutrition'
 import { matchRecipe } from '../../lib/matching'
 import { NutritionLabel } from '../../components/NutritionLabel'
+import { RecipeThumb } from '../../components/RecipeThumb'
+import { PlanMealSheet } from '../../components/plan/PlanMealSheet'
+import { NumberStepper, SubHeader } from '../../components/ui'
+import { btnAccent, iconBtn } from '../../components/uiClasses'
 import { formatQuantity } from '../../lib/units'
+import { formatLongDay, fromDateKey } from '../../lib/dates'
+import { TOOL_CATEGORY_META } from '../../lib/toolMeta'
 import { useI18n } from '../../lib/i18n/context'
 import {
   ingredientDisplayName,
+  recipeCategoryLabel,
   recipeDisplayDescription,
   recipeDisplayName,
   recipeDisplaySteps,
@@ -16,13 +23,12 @@ import {
 } from '../../lib/i18n/labels'
 import {
   AlertCircleIcon,
+  CalendarIcon,
   CheckCircleIcon,
   CheckIcon,
-  ChevronLeftIcon,
+  ChevronDownIcon,
   ClockIcon,
-  MinusIcon,
   PencilIcon,
-  PlusIcon,
   TrashIcon,
   XCircleIcon,
 } from '../../components/icons'
@@ -33,7 +39,8 @@ export function RecipeDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [servingsOverride, setServingsOverride] = useState<number | null>(null)
-
+  const [planOpen, setPlanOpen] = useState(false)
+  const [plannedOn, setPlannedOn] = useState<string | null>(null)
   const recipe = useLiveQuery(() => (id ? db.recipes.get(id) : undefined), [id])
   const ingredients = useLiveQuery(() => db.ingredients.toArray(), [])
   const pantryItems = useLiveQuery(() => db.pantryItems.toArray(), [])
@@ -67,9 +74,9 @@ export function RecipeDetailPage() {
 
   if (!recipe) {
     return (
-      <div className="p-4">
+      <div className="px-4 pt-4">
         <p className="text-zinc-500 dark:text-zinc-400">{t('recipeDetail.notFound')}</p>
-        <Link to="/recipes" className="text-brand-600 underline dark:text-brand-400">
+        <Link to="/recipes" className="font-semibold text-brand-700 dark:text-brand-300">
           {t('recipeDetail.backToRecipes')}
         </Link>
       </div>
@@ -77,120 +84,126 @@ export function RecipeDetailPage() {
   }
 
   const displaySteps = recipeDisplaySteps(recipe, language)
+    .slice()
+    .sort((a, b) => a.order - b.order)
+  const description = recipeDisplayDescription(recipe, language)
+  const name = recipeDisplayName(recipe, language)
 
   async function handleDelete() {
-    if (!confirm(t('recipeDetail.confirmDelete', { name: recipeDisplayName(recipe!, language) }))) return
-    await db.recipes.delete(recipe!.id)
+    if (!confirm(t('recipeDetail.confirmDelete', { name }))) return
+    await db.transaction('rw', db.recipes, db.mealEntries, async () => {
+      await db.mealEntries.where('recipeId').equals(recipe!.id).delete()
+      await db.recipes.delete(recipe!.id)
+    })
     navigate('/recipes')
   }
 
+  const perServing = nutrition?.perServing
+
   return (
-    <div className="px-4 pt-2 pb-4">
-      <header className="mb-4 flex items-center gap-1">
-        <button
-          onClick={() => navigate(-1)}
-          aria-label={t('recipeDetail.backAria')}
-          className="tap -ml-1.5 flex h-8 w-8 items-center justify-center rounded-full text-brand-600 dark:text-brand-400"
-        >
-          <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.25} />
-        </button>
-        <h1 className="flex-1 truncate text-[19px] font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-          {recipeDisplayName(recipe, language)}
-        </h1>
-        <Link
-          to={`/recipes/${recipe.id}/edit`}
-          aria-label={t('recipeDetail.editAria')}
-          className="tap flex h-8 w-8 items-center justify-center rounded-full text-brand-600 dark:text-brand-400"
-        >
-          <PencilIcon className="h-[18px] w-[18px]" strokeWidth={2} />
-        </Link>
-      </header>
+    <div className="px-4 pb-4">
+      <SubHeader
+        actions={
+          <Link to={`/recipes/${recipe.id}/edit`} aria-label={t('recipeDetail.editAria')} className={iconBtn}>
+            <PencilIcon className="h-[18px] w-[18px]" strokeWidth={2} />
+          </Link>
+        }
+      />
 
-      {recipeDisplayDescription(recipe, language) && (
-        <p className="mb-3 text-zinc-600 dark:text-zinc-400">{recipeDisplayDescription(recipe, language)}</p>
-      )}
+      <section className="mb-5 flex items-start gap-4">
+        <RecipeThumb recipe={recipe} size="lg" />
+        <div className="min-w-0 flex-1 pt-1">
+          <h1 className="text-[26px] font-extrabold leading-tight tracking-[-0.025em] text-zinc-900 dark:text-white">{name}</h1>
+          {recipe.categories.length > 0 && (
+            <p className="mt-1 text-[13px] font-medium text-zinc-500 dark:text-zinc-400">
+              {recipe.categories.map((c) => recipeCategoryLabel(c, t)).join(' / ')}
+            </p>
+          )}
+        </div>
+      </section>
 
-      <div className="mb-5 flex flex-wrap gap-2 text-sm">
-        <span className="flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-          <ClockIcon className="h-3.5 w-3.5" strokeWidth={2} />
-          {t('recipeDetail.timeSummary', {
-            total: totalTimeMinutes(recipe),
-            prep: recipe.prepTimeMinutes,
-            cook: recipe.cookTimeMinutes,
-          })}
+      {description && <p className="mb-4 text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-300">{description}</p>}
+
+      <div className="mb-4 flex flex-wrap gap-2 text-[13px] font-semibold">
+        <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-zinc-600 shadow-[0_0_0_1px_rgb(0_0_0/0.06)] dark:bg-surface-dark dark:text-zinc-300">
+          <ClockIcon className="h-4 w-4" strokeWidth={2} />
+          {t('recipeDetail.timeSummary', { total: totalTimeMinutes(recipe), prep: recipe.prepTimeMinutes, cook: recipe.cookTimeMinutes })}
         </span>
         {match?.canMakeNow ? (
-          <span className="flex items-center gap-1.5 rounded-full bg-brand-100 px-3 py-1 font-medium text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
-            <CheckCircleIcon className="h-3.5 w-3.5" strokeWidth={2} />
+          <span className="flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1.5 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
+            <CheckCircleIcon className="h-4 w-4" strokeWidth={2} />
             {t('recipes.canMakeNow')}
           </span>
         ) : (
-          <span className="rounded-full bg-amber-100 px-3 py-1 font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+          <span className="flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+            <AlertCircleIcon className="h-4 w-4" strokeWidth={2} />
             {t('recipeDetail.missingStuff')}
           </span>
         )}
       </div>
 
-      <section className="mb-5">
-        <div className="mb-2 flex items-center justify-between px-1">
-          <h2 className="text-[13px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-            {t('recipeDetail.ingredientsHeading')}
-          </h2>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-zinc-500 dark:text-zinc-400">{t('recipeDetail.servingsLabel')}</span>
-            <button
-              onClick={() => setServingsOverride(Math.max(1, effectiveServings - 1))}
-              aria-label={t('recipeDetail.lessServingsAria')}
-              className="tap flex h-6 w-6 items-center justify-center rounded-full bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-            >
-              <MinusIcon className="h-3.5 w-3.5" strokeWidth={2.25} />
-            </button>
-            <span className="w-4 text-center tabular-nums text-zinc-800 dark:text-zinc-200">{effectiveServings}</span>
-            <button
-              onClick={() => setServingsOverride(effectiveServings + 1)}
-              aria-label={t('recipeDetail.moreServingsAria')}
-              className="tap flex h-6 w-6 items-center justify-center rounded-full bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-            >
-              <PlusIcon className="h-3.5 w-3.5" strokeWidth={2.25} />
-            </button>
+      {perServing && (
+        <section className="card mb-4 py-3.5 text-center">
+          <div className="grid grid-cols-4 divide-x divide-black/[0.05] dark:divide-white/[0.06]">
+            <MacroStat value={Math.round(perServing.calories)} label="kcal" />
+            <MacroStat value={`${Math.round(perServing.protein)} g`} label={t('nutrition.protein')} color="var(--macro-protein)" />
+            <MacroStat value={`${Math.round(perServing.carbs)} g`} label={t('nutrition.carbsShort')} color="var(--macro-carbs)" />
+            <MacroStat value={`${Math.round(perServing.fat)} g`} label={t('nutrition.fat')} color="var(--macro-fat)" />
           </div>
+          <p className="mt-2 text-[11.5px] text-zinc-400">{t('recipeDetail.perServingShort')}</p>
+        </section>
+      )}
+
+      <button onClick={() => setPlanOpen(true)} className={`${btnAccent} mb-2 w-full`}>
+        <CalendarIcon className="h-5 w-5" />
+        {t('plan.addToPlan')}
+      </button>
+      {plannedOn && (
+        <p className="mb-2 animate-rise text-center text-[13px] font-medium text-brand-700 dark:text-brand-300">
+          {t('plan.addedOn', { date: formatLongDay(fromDateKey(plannedOn), language) })}{' '}
+          <Link to="/" className="underline underline-offset-2">
+            {t('plan.seeDashboard')}
+          </Link>
+        </p>
+      )}
+
+      <section className="mb-6 mt-6">
+        <div className="mb-2.5 flex items-center justify-between px-1">
+          <h2 className="text-[17px] font-bold tracking-tight text-zinc-900 dark:text-white">{t('recipeDetail.ingredientsHeading')}</h2>
+          <NumberStepper
+            value={effectiveServings}
+            min={1}
+            onChange={setServingsOverride}
+            format={(v) => t('recipeDetail.servingsCount', { count: v })}
+            ariaLess={t('recipeDetail.lessServingsAria')}
+            ariaMore={t('recipeDetail.moreServingsAria')}
+          />
         </div>
-        <ul className="overflow-hidden rounded-2xl bg-white shadow-sm shadow-black/[0.03] dark:bg-zinc-900">
-          {recipe.ingredients.map((ri, index) => {
+        <ul className="card divide-y divide-black/[0.05] overflow-hidden dark:divide-white/[0.06]">
+          {recipe.ingredients.map((ri) => {
             const ingredient = ingredientsById.get(ri.ingredientId)
             const scale = effectiveServings / recipe.servings
             const missing = match?.missingIngredientIds.includes(ri.ingredientId)
             const insufficient = match?.insufficientIngredientIds.includes(ri.ingredientId)
             return (
-              <li
-                key={ri.ingredientId}
-                className={`flex items-center justify-between px-3.5 py-2.5 text-[15px] ${
-                  index > 0 ? 'border-t border-black/[0.06] dark:border-white/[0.06]' : ''
-                }`}
-              >
-                <span className="text-zinc-800 dark:text-zinc-200">
-                  {ingredient ? ingredientDisplayName(ingredient, language) : t('pantry.deletedIngredient')}
-                  {ri.optional && <span className="ml-1 text-zinc-400 dark:text-zinc-500">{t('recipeDetail.optional')}</span>}
+              <li key={ri.ingredientId} className="flex items-center gap-3 px-4 py-3 text-[15px]">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+                  {ri.optional ? (
+                    <span className="h-1.5 w-1.5 rounded-full bg-zinc-300 dark:bg-zinc-600" />
+                  ) : missing ? (
+                    <XCircleIcon className="h-5 w-5 text-red-500" strokeWidth={2} aria-label={t('recipeDetail.missingFromPantryAria')} />
+                  ) : insufficient ? (
+                    <AlertCircleIcon className="h-5 w-5 text-amber-500" strokeWidth={2} aria-label={t('recipeDetail.insufficientAria')} />
+                  ) : (
+                    <CheckIcon className="h-5 w-5 text-brand-600" strokeWidth={2.5} />
+                  )}
                 </span>
-                <span className="flex items-center gap-2">
-                  <span className="text-zinc-500 dark:text-zinc-400">{formatQuantity(ri.quantity * scale, ri.unit, t)}</span>
-                  {!ri.optional && missing && (
-                    <XCircleIcon
-                      className="h-4 w-4 text-red-500 dark:text-red-400"
-                      strokeWidth={2}
-                      aria-label={t('recipeDetail.missingFromPantryAria')}
-                    />
-                  )}
-                  {!ri.optional && insufficient && (
-                    <AlertCircleIcon
-                      className="h-4 w-4 text-amber-500 dark:text-amber-400"
-                      strokeWidth={2}
-                      aria-label={t('recipeDetail.insufficientAria')}
-                    />
-                  )}
-                  {!ri.optional && !missing && !insufficient && (
-                    <CheckIcon className="h-4 w-4 text-brand-600 dark:text-brand-400" strokeWidth={2.25} />
-                  )}
+                <span className="min-w-0 flex-1 text-zinc-800 dark:text-zinc-100">
+                  {ingredient ? ingredientDisplayName(ingredient, language) : t('pantry.deletedIngredient')}
+                  {ri.optional && <span className="ml-1 text-[13px] text-zinc-400">{t('recipeDetail.optional')}</span>}
+                </span>
+                <span className="shrink-0 font-semibold tabular-nums text-zinc-500 dark:text-zinc-400">
+                  {formatQuantity(ri.quantity * scale, ri.unit, t)}
                 </span>
               </li>
             )
@@ -199,25 +212,30 @@ export function RecipeDetailPage() {
       </section>
 
       {recipe.toolIds.length > 0 && (
-        <section className="mb-5">
-          <h2 className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-            {t('recipeDetail.toolsHeading')}
-          </h2>
+        <section className="mb-6">
+          <h2 className="mb-2.5 px-1 text-[17px] font-bold tracking-tight text-zinc-900 dark:text-white">{t('recipeDetail.toolsHeading')}</h2>
           <div className="flex flex-wrap gap-2">
             {recipe.toolIds.map((toolId) => {
               const tool = toolsById.get(toolId)
               const owned = ownedToolIds.has(toolId)
+              const meta = tool ? TOOL_CATEGORY_META[tool.category] : undefined
+              const Icon = meta?.icon
               return (
                 <span
                   key={toolId}
-                  className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-sm ${
+                  className={`flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-[13.5px] font-semibold ${
                     owned
-                      ? 'bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300'
-                      : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                      ? 'bg-white text-zinc-800 shadow-[0_0_0_1px_rgb(0_0_0/0.06)] dark:bg-surface-dark dark:text-zinc-100'
+                      : 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200'
                   }`}
                 >
-                  {owned && <CheckIcon className="h-3.5 w-3.5" strokeWidth={2.5} />}
+                  {Icon && (
+                    <span className={`flex h-7 w-7 items-center justify-center rounded-full ${meta.tint}`}>
+                      <Icon className="h-4 w-4" />
+                    </span>
+                  )}
                   {tool ? toolLabel(tool, t) : t('recipeDetail.deletedTool')}
+                  {!owned && <span className="text-[11.5px] font-medium opacity-80">{t('tools.notOwned')}</span>}
                 </span>
               )
             })}
@@ -225,39 +243,62 @@ export function RecipeDetailPage() {
         </section>
       )}
 
-      <section className="mb-5">
-        <h2 className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-          {t('recipeDetail.stepsHeading')}
-        </h2>
+      <section className="mb-6">
+        <h2 className="mb-2.5 px-1 text-[17px] font-bold tracking-tight text-zinc-900 dark:text-white">{t('recipeDetail.stepsHeading')}</h2>
         <ol className="space-y-2.5">
-          {displaySteps
-            .slice()
-            .sort((a, b) => a.order - b.order)
-            .map((step) => (
-              <li key={step.order} className="flex gap-3 rounded-2xl bg-white p-3.5 shadow-sm shadow-black/[0.03] dark:bg-zinc-900">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-[13px] font-semibold text-white">
-                  {step.order}
-                </span>
-                <p className="text-[15px] text-zinc-700 dark:text-zinc-300">{step.text}</p>
-              </li>
-            ))}
+          {displaySteps.map((step, index) => (
+            <li key={step.order} className="card flex gap-3.5 p-4">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-[13px] font-bold text-white dark:bg-white dark:text-zinc-900">
+                {index + 1}
+              </span>
+              <p className="pt-0.5 text-[15px] leading-relaxed text-zinc-700 dark:text-zinc-200">{step.text}</p>
+            </li>
+          ))}
         </ol>
       </section>
 
       {nutrition && (
-        <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <NutritionLabel facts={nutrition.perServing} title={t('recipeDetail.perServingTitle', { servings: effectiveServings })} />
-          <NutritionLabel facts={nutrition.total} title={t('recipeDetail.totalTitle')} />
-        </section>
+        <details className="group card mb-6 overflow-hidden">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 text-[15px] font-bold text-zinc-900 dark:text-white">
+            {t('recipeDetail.nutritionDetails')}
+            <ChevronDownIcon className="h-4.5 w-4.5 text-zinc-400 transition-transform group-open:rotate-180" strokeWidth={2.25} />
+          </summary>
+          <div className="grid grid-cols-1 gap-3 border-t hairline p-3 sm:grid-cols-2">
+            <NutritionLabel facts={nutrition.perServing} title={t('recipeDetail.perServingTitle', { servings: effectiveServings })} />
+            <NutritionLabel facts={nutrition.total} title={t('recipeDetail.totalTitle')} />
+          </div>
+        </details>
       )}
 
-      <button
-        onClick={handleDelete}
-        className="tap flex items-center gap-1.5 text-sm font-medium text-red-500 dark:text-red-400"
-      >
+      <button onClick={handleDelete} className="tap mx-auto flex items-center gap-1.5 py-2 text-[14px] font-semibold text-red-500">
         <TrashIcon className="h-4 w-4" strokeWidth={2} />
         {t('recipeDetail.deleteButton')}
       </button>
+
+      {planOpen && (
+        <PlanMealSheet
+          open
+          recipe={recipe}
+          defaultServings={effectiveServings}
+          onClose={() => setPlanOpen(false)}
+          onSaved={(dateKey) => {
+            setPlanOpen(false)
+            setPlannedOn(dateKey)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function MacroStat({ value, label, color }: { value: string | number; label: string; color?: string }) {
+  return (
+    <div className="px-1">
+      <p className="text-[17px] font-extrabold tabular-nums text-zinc-900 dark:text-white">{value}</p>
+      <p className="mt-0.5 flex items-center justify-center gap-1 truncate text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+        {color && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} />}
+        {label}
+      </p>
     </div>
   )
 }

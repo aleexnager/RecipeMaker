@@ -15,8 +15,8 @@ export default defineConfig({
         name: 'RecipeMaker',
         short_name: 'RecipeMaker',
         description: 'Gestiona tu despensa, tus utensilios y descubre qué recetas puedes cocinar',
-        theme_color: '#f2f2f7',
-        background_color: '#f2f2f7',
+        theme_color: '#f6f6f3',
+        background_color: '#f6f6f3',
         display: 'standalone',
         start_url: '/',
         icons: [
@@ -24,7 +24,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,ico}'],
+        globPatterns: ['**/*.{js,css,html,svg,ico}', '**/*latin*.woff2'],
       },
     }),
   ],
