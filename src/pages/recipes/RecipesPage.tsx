@@ -7,7 +7,11 @@ import { CheckCircleIcon, ClockIcon, PlusIcon, SearchIcon } from '../../componen
 import { Switch } from '../../components/Switch'
 import { useI18n } from '../../lib/i18n/context'
 import { recipeCategoryLabel, recipeDisplayDescription, recipeDisplayName } from '../../lib/i18n/labels'
-import { totalTimeMinutes, RECIPE_CATEGORIES, type RecipeCategoryTag } from '../../types'
+import { totalTimeMinutes, DIET_TAGS, RECIPE_CATEGORIES, type DietTag, type Ingredient, type RecipeCategoryTag } from '../../types'
+import { calculateRecipeNutrition } from '../../lib/nutrition'
+import { recipeFitsDiet } from '../../lib/recipeFit'
+import { usePersonId } from '../../lib/currentUser'
+import { useProfile } from '../../lib/health'
 
 const TIME_OPTIONS = [undefined, 15, 30, 45, 60] as const
 
@@ -23,6 +27,10 @@ export function RecipesPage() {
   const [onlyMakeableNow, setOnlyMakeableNow] = useState(false)
   const [requireOwnedTools, setRequireOwnedTools] = useState(false)
   const [activeCategories, setActiveCategories] = useState<RecipeCategoryTag[]>([])
+  const [activeDietTags, setActiveDietTags] = useState<DietTag[]>([])
+  const [onlyMyDiet, setOnlyMyDiet] = useState(true)
+  const profile = useProfile(usePersonId())
+  const dietPreference = profile?.dietPreference ?? 'omnivore'
 
   const ownedToolIds = useMemo(
     () => new Set((tools ?? []).filter((t) => t.owned).map((t) => t.id)),
@@ -31,7 +39,7 @@ export function RecipesPage() {
 
   const ingredientsById = useMemo(() => new Map(ingredients?.map((i) => [i.id, i]) ?? []), [ingredients])
 
-  const matches = useMemo(() => {
+  const allMatches = useMemo(() => {
     if (!recipes || !pantryItems || !ingredients) return []
     return matchAndFilterRecipes(recipes, pantryItems, ingredientsById, ownedToolIds, {
       maxTotalTimeMinutes: maxTime,
@@ -42,6 +50,22 @@ export function RecipesPage() {
       language,
     })
   }, [recipes, pantryItems, ingredients, ingredientsById, ownedToolIds, maxTime, onlyMakeableNow, requireOwnedTools, activeCategories, search, language])
+
+  const matches = useMemo(
+    () =>
+      allMatches.filter(({ recipe }) => {
+        if (onlyMyDiet && !recipeFitsDiet(recipe, dietPreference, ingredientsById)) return false
+        if (activeDietTags.length === 0) return true
+        const tags = recipe.dietTags ?? []
+        // Una receta vegana también vale para quien busca vegetarianas.
+        return activeDietTags.some((tag) => tags.includes(tag) || (tag === 'vegetarian' && tags.includes('vegan')))
+      }),
+    [allMatches, onlyMyDiet, dietPreference, ingredientsById, activeDietTags],
+  )
+
+  function toggleDietTag(tag: DietTag) {
+    setActiveDietTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]))
+  }
 
   function toggleCategory(category: RecipeCategoryTag) {
     setActiveCategories((prev) =>
@@ -89,6 +113,32 @@ export function RecipesPage() {
         ))}
       </div>
 
+      <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
+        {dietPreference !== 'omnivore' && (
+          <button
+            onClick={() => setOnlyMyDiet(!onlyMyDiet)}
+            className={`tap shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium ${
+              onlyMyDiet ? 'bg-brand-600 text-white' : 'bg-zinc-200/60 text-zinc-600 dark:bg-zinc-800/70 dark:text-zinc-300'
+            }`}
+          >
+            {t('recipes.fitsDiet')} · {t(`profile.diet.${dietPreference}`)}
+          </button>
+        )}
+        {DIET_TAGS.map((tag) => (
+          <button
+            key={tag}
+            onClick={() => toggleDietTag(tag)}
+            className={`tap shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium ${
+              activeDietTags.includes(tag)
+                ? 'bg-brand-600 text-white'
+                : 'bg-zinc-200/60 text-zinc-600 dark:bg-zinc-800/70 dark:text-zinc-300'
+            }`}
+          >
+            {t(`dietTag.${tag}`)}
+          </button>
+        ))}
+      </div>
+
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
         {RECIPE_CATEGORIES.map((category) => (
           <button
@@ -120,16 +170,17 @@ export function RecipesPage() {
 
       <ul className="space-y-3 pb-2">
         {matches.map((match) => (
-          <RecipeCard key={match.recipe.id} match={match} />
+          <RecipeCard key={match.recipe.id} match={match} ingredientsById={ingredientsById} />
         ))}
       </ul>
     </div>
   )
 }
 
-function RecipeCard({ match }: { match: RecipeMatch }) {
+function RecipeCard({ match, ingredientsById }: { match: RecipeMatch; ingredientsById: Map<string, Ingredient> }) {
   const { t, language } = useI18n()
   const { recipe } = match
+  const perServing = calculateRecipeNutrition(recipe, ingredientsById).perServing
   const missingCount = match.missingIngredientIds.length + match.insufficientIngredientIds.length
   const description = recipeDisplayDescription(recipe, language)
 
@@ -147,6 +198,9 @@ function RecipeCard({ match }: { match: RecipeMatch }) {
           </span>
         </div>
         {description && <p className="mt-1 line-clamp-2 text-sm text-zinc-500 dark:text-zinc-400">{description}</p>}
+        <p className="mt-1.5 text-[13px] font-medium tabular-nums text-zinc-600 dark:text-zinc-300">
+          {t('recipes.perServingShort', { kcal: Math.round(perServing.calories), protein: Math.round(perServing.protein) })}
+        </p>
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           {match.canMakeNow ? (
             <span className="flex items-center gap-1 rounded-full bg-brand-100 px-2.5 py-1 text-xs font-medium text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
@@ -165,6 +219,11 @@ function RecipeCard({ match }: { match: RecipeMatch }) {
               {t('recipes.missingTool')}
             </span>
           )}
+          {recipe.dietTags?.map((tag) => (
+            <span key={tag} className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-700 dark:bg-sky-900/30 dark:text-sky-300">
+              {t(`dietTag.${tag}`)}
+            </span>
+          ))}
           {recipe.categories.map((c) => (
             <span key={c} className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
               {recipeCategoryLabel(c, t)}

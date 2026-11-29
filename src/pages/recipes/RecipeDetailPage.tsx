@@ -27,12 +27,22 @@ import {
   XCircleIcon,
 } from '../../components/icons'
 import { totalTimeMinutes } from '../../types'
+import { MEAL_SLOTS, type MealSlot } from '../../types/health'
+import { usePersonId, useCurrentUser } from '../../lib/currentUser'
+import { logRecipe } from '../../lib/health'
+import { addMissingToShoppingList, cookRecipe } from '../../lib/cooking'
+import { currentMealSlot } from '../../lib/recipeFit'
+import { toDayKey } from '../../lib/dates'
 
 export function RecipeDetailPage() {
   const { t, language } = useI18n()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [servingsOverride, setServingsOverride] = useState<number | null>(null)
+  const [logMeal, setLogMeal] = useState<MealSlot>(currentMealSlot())
+  const [actionStatus, setActionStatus] = useState<string | null>(null)
+  const person = usePersonId()
+  const currentUser = useCurrentUser()
 
   const recipe = useLiveQuery(() => (id ? db.recipes.get(id) : undefined), [id])
   const ingredients = useLiveQuery(() => db.ingredients.toArray(), [])
@@ -69,6 +79,32 @@ export function RecipeDetailPage() {
   }
 
   const displaySteps = recipeDisplaySteps(recipe, language)
+
+  const addedBy = currentUser.name ?? t('shopping.someone')
+  const nameOf = (ingredientId: string) => {
+    const ingredient = ingredientsById.get(ingredientId)
+    return ingredient ? ingredientDisplayName(ingredient, language) : t('pantry.deletedIngredient')
+  }
+  const missingIds = match ? [...match.missingIngredientIds, ...match.insufficientIngredientIds] : []
+
+  async function handleLog() {
+    await logRecipe({ person, date: toDayKey(), meal: logMeal }, recipe!, 1, ingredientsById)
+    setActionStatus(t('recipeDetail.logMealDone'))
+  }
+
+  async function handleCook() {
+    const result = await cookRecipe(recipe!, effectiveServings, ingredientsById, nameOf, addedBy)
+    setActionStatus(
+      result.shortIngredientIds.length
+        ? t('recipeDetail.cookShort', { count: result.shortIngredientIds.length })
+        : t('recipeDetail.cookDone'),
+    )
+  }
+
+  async function handleAddMissing() {
+    await addMissingToShoppingList(missingIds, nameOf, addedBy)
+    setActionStatus(t('recipeDetail.addMissingDone'))
+  }
 
   async function handleDelete() {
     if (!confirm(t('recipeDetail.confirmDelete', { name: recipeDisplayName(recipe!, language) }))) return
@@ -121,7 +157,51 @@ export function RecipeDetailPage() {
             {t('recipeDetail.missingStuff')}
           </span>
         )}
+        {recipe.dietTags?.map((tag) => (
+          <span key={tag} className="rounded-full bg-zinc-100 px-3 py-1 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+            {t(`dietTag.${tag}`)}
+          </span>
+        ))}
       </div>
+
+      <section className="mb-5 overflow-hidden rounded-2xl bg-white shadow-sm shadow-black/[0.03] dark:bg-zinc-900">
+        <div className="flex items-center gap-2 px-3.5 py-2.5">
+          <select
+            value={logMeal}
+            onChange={(e) => setLogMeal(e.target.value as MealSlot)}
+            aria-label={t('recipeDetail.mealFor')}
+            className="min-w-0 rounded-lg bg-zinc-100 px-2 py-1.5 text-sm text-zinc-700 outline-none dark:bg-zinc-800 dark:text-zinc-200"
+          >
+            {MEAL_SLOTS.map((meal) => (
+              <option key={meal} value={meal}>
+                {t(`meal.${meal}`)}
+              </option>
+            ))}
+          </select>
+          <button onClick={handleLog} className="tap ml-auto text-[15px] font-semibold text-brand-600 dark:text-brand-400">
+            {t('recipeDetail.logMeal')}
+          </button>
+        </div>
+        <button
+          onClick={handleCook}
+          className="tap block w-full border-t border-black/[0.06] px-3.5 py-2.5 text-left text-[15px] text-brand-600 dark:border-white/[0.06] dark:text-brand-400"
+        >
+          {t('recipeDetail.cook')}
+        </button>
+        {missingIds.length > 0 && (
+          <button
+            onClick={handleAddMissing}
+            className="tap block w-full border-t border-black/[0.06] px-3.5 py-2.5 text-left text-[15px] text-brand-600 dark:border-white/[0.06] dark:text-brand-400"
+          >
+            {t('recipeDetail.addMissing')}
+          </button>
+        )}
+        {actionStatus && (
+          <p role="status" className="border-t border-black/[0.06] bg-brand-50 px-3.5 py-2 text-sm text-brand-700 dark:border-white/[0.06] dark:bg-brand-900/30 dark:text-brand-300">
+            {actionStatus}
+          </p>
+        )}
+      </section>
 
       <section className="mb-5">
         <div className="mb-2 flex items-center justify-between px-1">

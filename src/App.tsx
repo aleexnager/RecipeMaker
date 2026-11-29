@@ -12,6 +12,10 @@ import { runMigrations } from './db/migrations'
 import { syncCatalog } from './db/catalogSync'
 import { verifySession } from './lib/currentUser'
 import { ShoppingListPage } from './pages/shopping/ShoppingListPage'
+import { TodayPage } from './pages/health/TodayPage'
+import { DiaryAddPage } from './pages/health/DiaryAddPage'
+import { ProfilePage } from './pages/health/ProfilePage'
+import { ProgressPage } from './pages/health/ProgressPage'
 
 function App() {
   const [ready, setReady] = useState(false)
@@ -34,7 +38,11 @@ function App() {
   return (
     <Layout>
       <Routes>
-        <Route path="/" element={<Navigate to="/recipes" replace />} />
+        <Route path="/" element={<Navigate to="/today" replace />} />
+        <Route path="/today" element={<TodayPage />} />
+        <Route path="/today/add" element={<DiaryAddPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/progress" element={<ProgressPage />} />
         <Route path="/recipes" element={<RecipesPage />} />
         <Route path="/recipes/new" element={<RecipeEditorPage />} />
         <Route path="/recipes/:id" element={<RecipeDetailPage />} />
@@ -44,7 +52,7 @@ function App() {
         <Route path="/shopping" element={<ShoppingListPage />} />
         <Route path="/shopping/add" element={<AddIngredientPage target="shopping" />} />
         <Route path="/tools" element={<ToolsPage />} />
-        <Route path="*" element={<Navigate to="/recipes" replace />} />
+        <Route path="*" element={<Navigate to="/today" replace />} />
       </Routes>
     </Layout>
   )

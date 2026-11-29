@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeftIcon } from '../../components/icons'
 import { cardClass, chipClass, fieldClass, labelClass, primaryButtonClass } from '../../components/ui'
@@ -54,19 +54,9 @@ const DEFAULT_FORM: FormState = {
   diet: 'omnivore',
 }
 
-export function ProfilePage() {
-  const { t } = useI18n()
-  const navigate = useNavigate()
-  const person = usePersonId()
-  const profile = useProfile(person)
-  const currentWeight = useCurrentWeight(person, profile)
-  const [form, setForm] = useState<FormState>(DEFAULT_FORM)
-  const [loaded, setLoaded] = useState(false)
-
-  useEffect(() => {
-    if (loaded || profile === undefined) return
-    if (profile) {
-      setForm({
+function formFromProfile(profile: Profile | null, currentWeight: number | undefined): FormState {
+  if (!profile) return DEFAULT_FORM
+  return {
         sex: profile.sex,
         birthYear: String(profile.birthYear),
         heightCm: String(profile.heightCm),
@@ -79,10 +69,22 @@ export function ProfilePage() {
         targetWeightKg: String(profile.targetWeightKg),
         weeklyRateKg: profile.weeklyRateKg,
         diet: profile.dietPreference,
-      })
-    }
-    setLoaded(true)
-  }, [profile, currentWeight, loaded])
+  }
+}
+
+/** Espera a tener el perfil guardado (si existe) para inicializar el formulario con él. */
+export function ProfilePage() {
+  const person = usePersonId()
+  const profile = useProfile(person)
+  const currentWeight = useCurrentWeight(person, profile)
+  if (profile === undefined) return null
+  return <ProfileForm key={`${profile?.updatedAt ?? 'new'}-${currentWeight}`} person={person} profile={profile} currentWeight={currentWeight} />
+}
+
+function ProfileForm({ person, profile, currentWeight }: { person: string; profile: Profile | null; currentWeight: number | undefined }) {
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  const [form, setForm] = useState<FormState>(() => formFromProfile(profile, currentWeight))
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => {
@@ -117,7 +119,7 @@ export function ProfilePage() {
       targetWeightKg: target,
       weeklyRateKg: form.goal === 'maintain' ? 0 : form.weeklyRateKg,
       dietPreference: form.diet,
-      updatedAt: Date.now(),
+      updatedAt: 0, // Lo fija saveProfile.
     }
   }, [form, weight, person, profile])
 

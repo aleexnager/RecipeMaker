@@ -10,6 +10,7 @@ import type { TFunction } from '../../lib/i18n/context'
 import type { IngredientCategory, PantryItem, Unit } from '../../types'
 import { useCurrentUser } from '../../lib/currentUser'
 import { addDepletedToShoppingList, addToShoppingList } from '../../lib/shoppingList'
+import { isGenericIngredient } from '../../lib/ingredientLinks'
 
 export function PantryPage() {
   const { t, language } = useI18n()
@@ -18,6 +19,13 @@ export function PantryPage() {
   const ingredients = useLiveQuery(() => db.ingredients.toArray(), [])
 
   const ingredientsById = useMemo(() => new Map(ingredients?.map((i) => [i.id, i]) ?? []), [ingredients])
+  const genericOptions = useMemo(
+    () =>
+      (ingredients ?? [])
+        .filter(isGenericIngredient)
+        .sort((a, b) => ingredientDisplayName(a, language).localeCompare(ingredientDisplayName(b, language))),
+    [ingredients, language],
+  )
 
   const grouped = useMemo(() => {
     if (!pantryItems) return []
@@ -95,7 +103,7 @@ export function PantryPage() {
             <ul className="overflow-hidden rounded-2xl bg-white shadow-sm shadow-black/[0.03] dark:bg-zinc-900">
               {items.map((item, index) => {
                 const ingredient = ingredientsById.get(item.ingredientId)
-                const generic = ingredient?.genericId ? ingredientsById.get(ingredient.genericId) : undefined
+                const isProduct = ingredient && !isGenericIngredient(ingredient)
                 return (
                   <li
                     key={item.id}
@@ -107,12 +115,26 @@ export function PantryPage() {
                       <p className="truncate font-medium text-zinc-800 dark:text-zinc-100">
                         {ingredient ? ingredientDisplayName(ingredient, language) : t('pantry.deletedIngredient')}
                       </p>
-                      {(ingredient?.brand || generic) && (
-                        <p className="truncate text-xs text-zinc-400 dark:text-zinc-500">
-                          {[ingredient?.brand, generic && t('pantry.countsAs', { name: ingredientDisplayName(generic, language) })]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
+                      {ingredient?.brand && <p className="truncate text-xs text-zinc-400 dark:text-zinc-500">{ingredient.brand}</p>}
+                      {isProduct && (
+                        // Productos de marca: el vínculo con el ingrediente genérico decide si cuentan para las recetas.
+                        <label className="mt-0.5 flex max-w-full items-center gap-1 text-xs text-zinc-400 dark:text-zinc-500">
+                          <span className="shrink-0">{t('pantry.linkLabel')}</span>
+                          <select
+                            value={ingredient.genericId ?? ''}
+                            onChange={(e) => db.ingredients.update(ingredient.id, { genericId: e.target.value || undefined })}
+                            className={`min-w-0 max-w-[10rem] truncate rounded-md bg-transparent py-0.5 font-medium outline-none ${
+                              ingredient.genericId ? 'text-brand-600 dark:text-brand-400' : 'text-amber-600 dark:text-amber-400'
+                            }`}
+                          >
+                            <option value="">{t('pantry.linkNone')}</option>
+                            {genericOptions.map((generic) => (
+                              <option key={generic.id} value={generic.id}>
+                                {ingredientDisplayName(generic, language)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
                       )}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { ThemeToggle } from './ThemeToggle'
 import { LanguageToggle } from './LanguageToggle'
-import { BasketIcon, BookIcon, CartIcon, LogoutIcon, ToolIcon } from './icons'
+import { BasketIcon, BookIcon, CartIcon, GaugeIcon, LogoutIcon, ToolIcon } from './icons'
 import { useI18n } from '../lib/i18n/context'
 import { useCurrentUser } from '../lib/currentUser'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -14,6 +14,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const pendingShopping = useLiveQuery(() => db.shoppingItems.filter((item) => !item.checked).count(), [])
 
   const tabs = [
+    { to: '/today', label: t('nav.today'), icon: GaugeIcon, badge: 0 },
     { to: '/recipes', label: t('nav.recipes'), icon: BookIcon, badge: 0 },
     { to: '/pantry', label: t('nav.pantry'), icon: BasketIcon, badge: 0 },
     { to: '/shopping', label: t('nav.shopping'), icon: CartIcon, badge: pendingShopping ?? 0 },
