@@ -326,3 +326,60 @@ export function KnifeIcon(props: IconProps) {
     </Icon>
   )
 }
+
+export function CartIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2.5 3.5h2.2l2.1 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.46-1.15L20 7.5H5.6" />
+      <circle cx="9" cy="19.75" r="1.25" />
+      <circle cx="17" cy="19.75" r="1.25" />
+    </Icon>
+  )
+}
+
+export function LogoutIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M14 4.5h3.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14" />
+      <path d="M10 8l-4 4 4 4M6 12h9" />
+    </Icon>
+  )
+}
+
+export function GaugeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3.5 15.5a8.5 8.5 0 1 1 17 0" />
+      <path d="M12 15.5 16 10" />
+      <circle cx="12" cy="15.5" r="1.25" />
+      <path d="M3.5 19.5h17" />
+    </Icon>
+  )
+}
+
+export function UserIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="8.5" r="3.75" />
+      <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+    </Icon>
+  )
+}
+
+export function DropIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5Z" />
+    </Icon>
+  )
+}
+
+export function ScaleIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+      <path d="M8.5 9.5a5 5 0 0 1 7 0" />
+      <path d="m12 11 1.5-2" />
+    </Icon>
+  )
+}

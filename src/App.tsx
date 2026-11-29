@@ -10,14 +10,22 @@ import { RecipeDetailPage } from './pages/recipes/RecipeDetailPage'
 import { RecipeEditorPage } from './pages/recipes/RecipeEditorPage'
 import { ensureSeeded } from './db/seed'
 import { runMigrations } from './db/migrations'
+import { syncCatalog } from './db/catalogSync'
+import { verifySession } from './lib/currentUser'
+import { ShoppingListPage } from './pages/shopping/ShoppingListPage'
+import { TodayPage } from './pages/health/TodayPage'
+import { DiaryAddPage } from './pages/health/DiaryAddPage'
+import { ProfilePage } from './pages/health/ProfilePage'
+import { ProgressPage } from './pages/health/ProgressPage'
 
 function App() {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    ensureSeeded()
+    const prepareData = ensureSeeded()
       .then(() => runMigrations())
-      .finally(() => setReady(true))
+      .then(() => syncCatalog())
+    Promise.allSettled([prepareData, verifySession()]).then(() => setReady(true))
   }, [])
 
   if (!ready) {
@@ -38,6 +46,12 @@ function App() {
         <Route path="/recipes/:id/edit" element={<RecipeEditorPage />} />
         <Route path="/pantry" element={<PantryPage />} />
         <Route path="/pantry/add" element={<AddIngredientPage />} />
+        <Route path="/today" element={<TodayPage />} />
+        <Route path="/today/add" element={<DiaryAddPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/progress" element={<ProgressPage />} />
+        <Route path="/shopping" element={<ShoppingListPage />} />
+        <Route path="/shopping/add" element={<AddIngredientPage target="shopping" />} />
         <Route path="/tools" element={<ToolsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

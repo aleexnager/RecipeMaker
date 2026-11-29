@@ -4,7 +4,9 @@ import { saveGoals, useGoals } from '../lib/goals'
 import { useI18n } from '../lib/i18n/context'
 import type { NutritionGoals } from '../types'
 import { Segmented, Sheet } from './ui'
-import { MonitorIcon, MoonIcon, SunIcon } from './icons'
+import { ChevronRightIcon, LogoutIcon, MonitorIcon, MoonIcon, SunIcon } from './icons'
+import { Link } from 'react-router-dom'
+import { useCurrentUser } from '../lib/currentUser'
 
 /** Ajustes agrupados en un único panel: apariencia, idioma y objetivos diarios. */
 export function SettingsSheet({
@@ -20,6 +22,7 @@ export function SettingsSheet({
 }) {
   const { t, language, setLanguage } = useI18n()
   const goals = useGoals()
+  const currentUser = useCurrentUser()
   const [draft, setDraft] = useState<NutritionGoals>(goals)
 
   useEffect(() => {
@@ -74,7 +77,18 @@ export function SettingsSheet({
 
         <section>
           <p className="eyebrow mb-1 px-1">{t('settings.goals')}</p>
-          <p className="mb-3 px-1 text-[13px] text-zinc-500 dark:text-zinc-400">{t('settings.goalsHint')}</p>
+          <p className="mb-3 px-1 text-[13px] text-zinc-500 dark:text-zinc-400">
+            {goals.fromProfile ? t('settings.goalsFromProfile', { kcal: goals.calories }) : t('settings.goalsHint')}
+          </p>
+          <Link
+            to="/profile"
+            onClick={onClose}
+            className="card tap mb-3 flex items-center justify-between px-4 py-3 text-[15px] font-semibold text-brand-700 dark:text-brand-300"
+          >
+            {goals.fromProfile ? t('settings.editProfile') : t('settings.calculateFromProfile')}
+            <ChevronRightIcon className="h-4 w-4" strokeWidth={2.25} />
+          </Link>
+          {!goals.fromProfile && (
           <div className="card divide-y divide-black/[0.05] overflow-hidden dark:divide-white/[0.06]">
             {goalFields.map(({ key, label, unit }) => (
               <label key={key} className="flex items-center justify-between gap-3 px-4 py-2.5">
@@ -93,7 +107,24 @@ export function SettingsSheet({
               </label>
             ))}
           </div>
+          )}
         </section>
+
+        {currentUser.authenticated && (
+          <section>
+            {/* Enlace normal (no del router): el cierre de sesión lo resuelve el servidor. */}
+            <a
+              href="/auth/logout"
+              className="card tap flex items-center justify-between px-4 py-3 text-[15px] font-semibold text-red-600 dark:text-red-400"
+            >
+              <span>
+                {t('auth.logout')}
+                <span className="ml-2 font-normal text-zinc-400">{t('auth.signedInAs', { name: currentUser.name ?? '' })}</span>
+              </span>
+              <LogoutIcon className="h-4.5 w-4.5" />
+            </a>
+          </section>
+        )}
       </div>
     </Sheet>
   )

@@ -83,3 +83,18 @@ export function weekdayShort(date: Date, language: Language): string {
   const text = new Intl.DateTimeFormat(locale(language), { weekday: 'short' }).format(date).replace('.', '')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
+
+/** Alias con el nombre usado por el diario: clave del día de hoy o de una fecha. */
+export function toDayKey(date: Date = new Date()): string {
+  return toDateKey(date)
+}
+
+/** Suma días a una clave YYYY-MM-DD y devuelve otra clave. */
+export function addDaysToKey(key: string, days: number): string {
+  return toDateKey(addDays(fromDateKey(key), days))
+}
+
+/** Últimos `count` días terminando en `end` (incluido), del más antiguo al más reciente. */
+export function lastDays(end: string, count: number): string[] {
+  return Array.from({ length: count }, (_, i) => addDaysToKey(end, i - count + 1))
+}

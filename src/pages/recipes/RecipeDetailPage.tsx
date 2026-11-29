@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/database'
 import { calculateRecipeNutrition } from '../../lib/nutrition'
-import { matchRecipe } from '../../lib/matching'
+import { buildPantryTotals, matchRecipe } from '../../lib/matching'
 import { NutritionLabel } from '../../components/NutritionLabel'
 import { RecipeThumb } from '../../components/RecipeThumb'
 import { PlanMealSheet } from '../../components/plan/PlanMealSheet'
@@ -33,6 +33,8 @@ import {
   XCircleIcon,
 } from '../../components/icons'
 import { totalTimeMinutes } from '../../types'
+import { useCurrentUser } from '../../lib/currentUser'
+import { addMissingToShoppingList, cookRecipe } from '../../lib/cooking'
 
 export function RecipeDetailPage() {
   const { t, language } = useI18n()
@@ -41,6 +43,8 @@ export function RecipeDetailPage() {
   const [servingsOverride, setServingsOverride] = useState<number | null>(null)
   const [planOpen, setPlanOpen] = useState(false)
   const [plannedOn, setPlannedOn] = useState<string | null>(null)
+  const [actionStatus, setActionStatus] = useState<string | null>(null)
+  const currentUser = useCurrentUser()
   const recipe = useLiveQuery(() => (id ? db.recipes.get(id) : undefined), [id])
   const ingredients = useLiveQuery(() => db.ingredients.toArray(), [])
   const pantryItems = useLiveQuery(() => db.pantryItems.toArray(), [])
@@ -50,19 +54,12 @@ export function RecipeDetailPage() {
   const toolsById = useMemo(() => new Map(tools?.map((t) => [t.id, t]) ?? []), [tools])
   const ownedToolIds = useMemo(() => new Set((tools ?? []).filter((t) => t.owned).map((t) => t.id)), [tools])
 
-  const pantryTotals = useMemo(() => {
-    const totals = new Map<string, Map<string, number>>()
-    for (const item of pantryItems ?? []) {
-      const byUnit = totals.get(item.ingredientId) ?? new Map<string, number>()
-      byUnit.set(item.unit, (byUnit.get(item.unit) ?? 0) + item.quantity)
-      totals.set(item.ingredientId, byUnit)
-    }
-    return totals
-  }, [pantryItems])
+  // Un producto de marca cuenta como su ingrediente genérico (p.ej. cualquier caja de huevos es "huevo").
+  const pantryTotals = useMemo(() => buildPantryTotals(pantryItems ?? [], ingredientsById), [pantryItems, ingredientsById])
 
   const match = useMemo(
-    () => (recipe ? matchRecipe(recipe, pantryTotals, ownedToolIds) : undefined),
-    [recipe, pantryTotals, ownedToolIds],
+    () => (recipe ? matchRecipe(recipe, pantryTotals, ownedToolIds, ingredientsById) : undefined),
+    [recipe, pantryTotals, ownedToolIds, ingredientsById],
   )
 
   const effectiveServings = servingsOverride ?? recipe?.servings ?? 1
@@ -88,6 +85,25 @@ export function RecipeDetailPage() {
     .sort((a, b) => a.order - b.order)
   const description = recipeDisplayDescription(recipe, language)
   const name = recipeDisplayName(recipe, language)
+
+  const addedBy = currentUser.name ?? t('shopping.someone')
+  const nameOf = (ingredientId: string) => {
+    const ingredient = ingredientsById.get(ingredientId)
+    return ingredient ? ingredientDisplayName(ingredient, language) : t('pantry.deletedIngredient')
+  }
+  const missingIds = match ? [...match.missingIngredientIds, ...match.insufficientIngredientIds] : []
+
+  async function handleCook() {
+    const result = await cookRecipe(recipe!, effectiveServings, ingredientsById, nameOf, addedBy)
+    setActionStatus(
+      result.shortIngredientIds.length ? t('recipeDetail.cookShort', { count: result.shortIngredientIds.length }) : t('recipeDetail.cookDone'),
+    )
+  }
+
+  async function handleAddMissing() {
+    await addMissingToShoppingList(missingIds, nameOf, addedBy)
+    setActionStatus(t('recipeDetail.addMissingDone'))
+  }
 
   async function handleDelete() {
     if (!confirm(t('recipeDetail.confirmDelete', { name }))) return
@@ -120,6 +136,15 @@ export function RecipeDetailPage() {
             <p className="mt-1 text-[13px] font-medium text-zinc-500 dark:text-zinc-400">
               {recipe.categories.map((c) => recipeCategoryLabel(c, t)).join(' / ')}
             </p>
+          )}
+          {!!recipe.dietTags?.length && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {recipe.dietTags.map((tag) => (
+                <span key={tag} className="rounded-full bg-sky-50 px-2.5 py-0.5 text-[12px] font-semibold text-sky-700 dark:bg-sky-900/30 dark:text-sky-300">
+                  {t(`dietTag.${tag}`)}
+                </span>
+              ))}
+            </div>
           )}
         </div>
       </section>
@@ -168,6 +193,22 @@ export function RecipeDetailPage() {
           </Link>
         </p>
       )}
+
+      <div className="card mt-3 divide-y divide-black/[0.05] overflow-hidden dark:divide-white/[0.06]">
+        <button onClick={handleCook} className="tap block w-full px-4 py-3 text-left text-[15px] font-semibold text-brand-700 dark:text-brand-300">
+          {t('recipeDetail.cook')}
+        </button>
+        {missingIds.length > 0 && (
+          <button onClick={handleAddMissing} className="tap block w-full px-4 py-3 text-left text-[15px] font-semibold text-brand-700 dark:text-brand-300">
+            {t('recipeDetail.addMissing')}
+          </button>
+        )}
+        {actionStatus && (
+          <p role="status" className="bg-brand-50 px-4 py-2.5 text-[13.5px] font-medium text-brand-800 dark:bg-brand-900/30 dark:text-brand-200">
+            {actionStatus}
+          </p>
+        )}
+      </div>
 
       <section className="mb-6 mt-6">
         <div className="mb-2.5 flex items-center justify-between px-1">

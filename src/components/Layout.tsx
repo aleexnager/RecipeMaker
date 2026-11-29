@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { BasketIcon, BookIcon, HomeIcon, SettingsIcon, ToolIcon } from './icons'
+import { BasketIcon, BookIcon, CartIcon, HomeIcon, SettingsIcon, ToolIcon } from './icons'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../db/database'
 import { useI18n } from '../lib/i18n/context'
 import { useTheme } from '../lib/theme'
 import { SettingsSheet } from './SettingsSheet'
@@ -19,11 +21,13 @@ export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   // Los flujos de creación y edición ocupan toda la pantalla en móvil: sin barra de pestañas que distraiga.
   const focused = /\/(new|edit|add)$/.test(pathname)
+  const pendingShopping = useLiveQuery(() => db.shoppingItems.filter((item) => !item.checked).count(), []) ?? 0
 
   const tabs = [
     { to: '/', label: t('nav.dashboard'), icon: HomeIcon, end: true },
     { to: '/recipes', label: t('nav.recipes'), icon: BookIcon, end: false },
     { to: '/pantry', label: t('nav.pantry'), icon: BasketIcon, end: false },
+    { to: '/shopping', label: t('nav.shopping'), icon: CartIcon, end: false, badge: pendingShopping },
     { to: '/tools', label: t('nav.tools'), icon: ToolIcon, end: false },
   ]
 
@@ -44,7 +48,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </span>
         </div>
         <nav className="flex flex-col gap-1.5" aria-label={t('nav.main')}>
-          {tabs.map(({ to, label, icon: Icon, end }) => (
+          {tabs.map(({ to, label, icon: Icon, end, badge }) => (
             <NavLink
               key={to}
               to={to}
@@ -57,7 +61,9 @@ export function Layout({ children }: { children: ReactNode }) {
                 }`
               }
             >
-              <Icon className="h-[22px] w-[22px] shrink-0" strokeWidth={1.9} />
+              <IconWithBadge badge={badge}>
+                <Icon className="h-[22px] w-[22px] shrink-0" strokeWidth={1.9} />
+              </IconWithBadge>
               {label}
             </NavLink>
           ))}
@@ -90,7 +96,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {!focused && (
         <nav className="safe-bottom pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 md:hidden" aria-label={t('nav.main')}>
           <div className="pointer-events-auto flex w-full max-w-md gap-1 rounded-full bg-white/90 p-1.5 shadow-[0_8px_30px_rgb(0_0_0/0.10),0_0_0_1px_rgb(0_0_0/0.04)] backdrop-blur-xl dark:bg-zinc-900/90 dark:shadow-[0_8px_30px_rgb(0_0_0/0.5),0_0_0_1px_rgb(255_255_255/0.08)]">
-            {tabs.map(({ to, label, icon: Icon, end }) => (
+            {tabs.map(({ to, label, icon: Icon, end, badge }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -103,7 +109,9 @@ export function Layout({ children }: { children: ReactNode }) {
                   }`
                 }
               >
-                <Icon className="h-[22px] w-[22px]" strokeWidth={1.9} />
+                <IconWithBadge badge={badge}>
+                  <Icon className="h-[22px] w-[22px]" strokeWidth={1.9} />
+                </IconWithBadge>
                 {label}
               </NavLink>
             ))}
@@ -113,5 +121,19 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} theme={theme} onThemeChange={setTheme} />
     </div>
+  )
+}
+
+/** Icono de pestaña con un contador opcional (p.ej. elementos pendientes en la lista de la compra). */
+function IconWithBadge({ badge, children }: { badge?: number; children: ReactNode }) {
+  return (
+    <span className="relative inline-flex">
+      {children}
+      {!!badge && (
+        <span className="absolute -right-2 -top-1 min-w-4 rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-4 text-white">
+          {badge > 99 ? '99+' : badge}
+        </span>
+      )}
+    </span>
   )
 }

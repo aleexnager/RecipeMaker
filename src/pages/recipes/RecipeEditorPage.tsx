@@ -14,8 +14,10 @@ import { categoryLabel, ingredientDisplayName, ingredientSearchText, recipeCateg
 import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, PlusIcon } from '../../components/icons'
 import {
   EMPTY_NUTRITION,
+  DIET_TAGS,
   INGREDIENT_CATEGORIES,
   RECIPE_CATEGORIES,
+  type DietTag,
   type Ingredient,
   type IngredientCategory,
   type Recipe,
@@ -57,6 +59,7 @@ export function RecipeEditorPage() {
   const [steps, setSteps] = useState<DraftStep[]>([{ key: newId(), text: '' }])
   const [toolIds, setToolIds] = useState<string[]>([])
   const [categories, setCategories] = useState<RecipeCategoryTag[]>([])
+  const [dietTags, setDietTags] = useState<DietTag[]>([])
   const [loadedFromExisting, setLoadedFromExisting] = useState(!isEditing)
 
   useEffect(() => {
@@ -77,6 +80,7 @@ export function RecipeEditorPage() {
       )
       setToolIds(existingRecipe.toolIds)
       setCategories(existingRecipe.categories)
+      setDietTags(existingRecipe.dietTags ?? [])
       setLoadedFromExisting(true)
     }
   }, [existingRecipe, loadedFromExisting])
@@ -120,6 +124,10 @@ export function RecipeEditorPage() {
     setToolIds((prev) => (prev.includes(toolId) ? prev.filter((x) => x !== toolId) : [...prev, toolId]))
   }
 
+  function toggleDietTag(tag: DietTag) {
+    setDietTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]))
+  }
+
   function toggleCategory(category: RecipeCategoryTag) {
     setCategories((prev) => (prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]))
   }
@@ -148,6 +156,7 @@ export function RecipeEditorPage() {
       steps: steps.filter((s) => s.text.trim()).map((s, i) => ({ order: i + 1, text: s.text.trim() })),
       toolIds,
       categories,
+      dietTags,
       createdAt: existingRecipe?.createdAt ?? Date.now(),
       // Al editar una receta de ejemplo, el texto pasa a ser propio del usuario.
       seedKey: undefined,
@@ -211,6 +220,16 @@ export function RecipeEditorPage() {
                 {RECIPE_CATEGORIES.map((category) => (
                   <button key={category} type="button" onClick={() => toggleCategory(category)} className={chipClass(categories.includes(category))}>
                     {recipeCategoryLabel(category, t)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="eyebrow mb-2.5 px-1">{t('recipes.goalsHeading')}</p>
+              <div className="flex flex-wrap gap-2">
+                {DIET_TAGS.map((tag) => (
+                  <button key={tag} type="button" onClick={() => toggleDietTag(tag)} className={chipClass(dietTags.includes(tag))}>
+                    {t(`dietTag.${tag}`)}
                   </button>
                 ))}
               </div>

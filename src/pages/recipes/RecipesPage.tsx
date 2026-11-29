@@ -10,7 +10,10 @@ import { PageHeader, Sheet } from '../../components/ui'
 import { btnPrimary, chipClass } from '../../components/uiClasses'
 import { useI18n } from '../../lib/i18n/context'
 import { recipeCategoryLabel, recipeDisplayDescription, recipeDisplayName } from '../../lib/i18n/labels'
-import { RECIPE_CATEGORIES, type NutritionFacts, type RecipeCategoryTag } from '../../types'
+import { DIET_TAGS, RECIPE_CATEGORIES, type DietTag, type NutritionFacts, type RecipeCategoryTag } from '../../types'
+import { recipeFitsDiet } from '../../lib/recipeFit'
+import { usePersonId } from '../../lib/currentUser'
+import { useProfile } from '../../lib/health'
 
 const TIME_OPTIONS = [undefined, 15, 30, 45, 60] as const
 
@@ -27,17 +30,19 @@ export function RecipesPage() {
   const [requireOwnedTools, setRequireOwnedTools] = useState(false)
   const [activeCategories, setActiveCategories] = useState<RecipeCategoryTag[]>([])
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [activeDietTags, setActiveDietTags] = useState<DietTag[]>([])
+  const [onlyMyDiet, setOnlyMyDiet] = useState(true)
+  const profile = useProfile(usePersonId())
+  const dietPreference = profile?.dietPreference ?? 'omnivore'
 
   const ownedToolIds = useMemo(() => new Set((tools ?? []).filter((tool) => tool.owned).map((tool) => tool.id)), [tools])
 
-  const perServing = useMemo(() => {
-    const ingredientsById = new Map((ingredients ?? []).map((i) => [i.id, i]))
-    return buildPerServingIndex(recipes ?? [], ingredientsById)
-  }, [recipes, ingredients])
+  const ingredientsById = useMemo(() => new Map((ingredients ?? []).map((i) => [i.id, i])), [ingredients])
+  const perServing = useMemo(() => buildPerServingIndex(recipes ?? [], ingredientsById), [recipes, ingredientsById])
 
-  const matches = useMemo(() => {
-    if (!recipes || !pantryItems) return []
-    return matchAndFilterRecipes(recipes, pantryItems, ownedToolIds, {
+  const allMatches = useMemo(() => {
+    if (!recipes || !pantryItems || !ingredients) return []
+    return matchAndFilterRecipes(recipes, pantryItems, ingredientsById, ownedToolIds, {
       maxTotalTimeMinutes: maxTime,
       onlyMakeableNow,
       requireOwnedTools,
@@ -45,18 +50,35 @@ export function RecipesPage() {
       searchText: search,
       language,
     })
-  }, [recipes, pantryItems, ownedToolIds, maxTime, onlyMakeableNow, requireOwnedTools, activeCategories, search, language])
+  }, [recipes, pantryItems, ingredients, ingredientsById, ownedToolIds, maxTime, onlyMakeableNow, requireOwnedTools, activeCategories, search, language])
+
+  // Objetivo/dieta: "según mi dieta" usa el perfil; las etiquetas filtran por objetivo (vegana cuenta como vegetariana).
+  const matches = useMemo(
+    () =>
+      allMatches.filter(({ recipe }) => {
+        if (onlyMyDiet && !recipeFitsDiet(recipe, dietPreference, ingredientsById)) return false
+        if (activeDietTags.length === 0) return true
+        const tags = recipe.dietTags ?? []
+        return activeDietTags.some((tag) => tags.includes(tag) || (tag === 'vegetarian' && tags.includes('vegan')))
+      }),
+    [allMatches, onlyMyDiet, dietPreference, ingredientsById, activeDietTags],
+  )
+
+  function toggleDietTag(tag: DietTag) {
+    setActiveDietTags((prev) => (prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag]))
+  }
 
   function toggleCategory(category: RecipeCategoryTag) {
     setActiveCategories((prev) => (prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]))
   }
 
-  const advancedCount = (maxTime !== undefined ? 1 : 0) + (requireOwnedTools ? 1 : 0) + activeCategories.length
+  const advancedCount = (maxTime !== undefined ? 1 : 0) + (requireOwnedTools ? 1 : 0) + activeCategories.length + activeDietTags.length
 
   function resetFilters() {
     setMaxTime(undefined)
     setRequireOwnedTools(false)
     setActiveCategories([])
+    setActiveDietTags([])
   }
 
   return (
@@ -97,6 +119,16 @@ export function RecipesPage() {
           <CheckCircleIcon className="h-4 w-4" />
           {t('recipes.filterMakeable')}
         </button>
+        {dietPreference !== 'omnivore' && (
+          <button onClick={() => setOnlyMyDiet((v) => !v)} className={chipClass(onlyMyDiet)}>
+            {t('recipes.fitsDiet')} · {t(`profile.diet.${dietPreference}`)}
+          </button>
+        )}
+        {DIET_TAGS.map((tag) => (
+          <button key={tag} onClick={() => toggleDietTag(tag)} className={chipClass(activeDietTags.includes(tag))}>
+            {t(`dietTag.${tag}`)}
+          </button>
+        ))}
         {RECIPE_CATEGORIES.slice(0, 4).map((category) => (
           <button key={category} onClick={() => toggleCategory(category)} className={chipClass(activeCategories.includes(category))}>
             {recipeCategoryLabel(category, t)}
@@ -146,6 +178,14 @@ export function RecipesPage() {
             {t('recipes.filterOwnedTools')}
           </button>
         </div>
+        <p className="eyebrow mb-2.5 px-1">{t('recipes.goalsHeading')}</p>
+        <div className="mb-6 flex flex-wrap gap-2">
+          {DIET_TAGS.map((tag) => (
+            <button key={tag} onClick={() => toggleDietTag(tag)} className={chipClass(activeDietTags.includes(tag))}>
+              {t(`dietTag.${tag}`)}
+            </button>
+          ))}
+        </div>
         <p className="eyebrow mb-2.5 px-1">{t('editor.categoriesHeading')}</p>
         <div className="flex flex-wrap gap-2">
           {RECIPE_CATEGORIES.map((category) => (
@@ -182,7 +222,7 @@ function RecipeCard({ match, perServing }: { match: RecipeMatch; perServing?: Nu
             {perServing && (
               <span className="flex items-center gap-1">
                 <FlameIcon className="h-3.5 w-3.5" strokeWidth={2} />
-                {t('plan.kcalPerServing', { kcal: Math.round(perServing.calories) })}
+                {t('plan.kcalPerServing', { kcal: Math.round(perServing.calories) })} · {Math.round(perServing.protein)} g prot.
               </span>
             )}
             {match.canMakeNow ? (

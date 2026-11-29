@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/database'
 import { useGoals } from '../../lib/goals'
+import { usePersonId } from '../../lib/currentUser'
+import { addNutrition } from '../../lib/nutrition'
+import { EMPTY_NUTRITION } from '../../types'
 import { buildPerServingIndex, entryNutrition, macroEnergySplit, nutritionByDay, sumNutrition } from '../../lib/mealPlan'
 import {
   addDays,
@@ -34,6 +37,8 @@ export function DashboardPage() {
   const { t, language } = useI18n()
   const goals = useGoals()
   const entries = useLiveQuery(() => db.mealEntries.toArray(), [])
+  const person = usePersonId()
+  const foodEntries = useLiveQuery(() => db.diaryEntries.where('person').equals(person).toArray(), [person])
   const recipes = useLiveQuery(() => db.recipes.toArray(), [])
   const ingredients = useLiveQuery(() => db.ingredients.toArray(), [])
 
@@ -46,7 +51,12 @@ export function DashboardPage() {
     return buildPerServingIndex(recipes ?? [], ingredientsById)
   }, [recipes, ingredients])
   const validEntries = useMemo(() => (entries ?? []).filter((e) => recipesById.has(e.recipeId)), [entries, recipesById])
-  const byDay = useMemo(() => nutritionByDay(validEntries, perServing), [validEntries, perServing])
+  // Recetas del calendario + alimentos sueltos registrados en el diario ("Hoy").
+  const byDay = useMemo(() => {
+    const totals = nutritionByDay(validEntries, perServing)
+    for (const food of foodEntries ?? []) totals.set(food.date, addNutrition(totals.get(food.date) ?? EMPTY_NUTRITION, food.nutrition))
+    return totals
+  }, [validEntries, perServing, foodEntries])
 
   const today = todayKey()
   const todayTotals = byDay.get(today)
@@ -130,6 +140,14 @@ export function DashboardPage() {
             />
           </div>
         </div>
+
+        <Link
+          to="/today"
+          className="tap mt-4 flex items-center justify-between rounded-2xl bg-zinc-900/[0.04] px-4 py-3 text-[14px] font-semibold text-zinc-800 dark:bg-white/[0.06] dark:text-zinc-100"
+        >
+          {t('dashboard.openDiary')}
+          <ChevronRightIcon className="h-4 w-4" strokeWidth={2.25} />
+        </Link>
 
         <div className="mt-5 border-t hairline pt-4">
           {todayEntries.length === 0 ? (

@@ -1,17 +1,31 @@
 import { EMPTY_NUTRITION, type Ingredient, type NutritionFacts, type Recipe, type Unit } from '../types'
+import { gramsPerUnitOf } from './ingredientLinks'
 
 /**
  * Factor de conversión a "porciones de 100g/ml" para una cantidad+unidad dada.
- * Para unidad 'unit' (p.ej. "2 huevos"), se asume que nutritionPer100g del ingrediente
- * representa los valores por una unidad, ya que no hay forma genérica de convertir
- * unidades a gramos sin un peso medio declarado.
+ * Para unidad 'unit' (p.ej. "2 huevos") se usa el peso medio por unidad del ingrediente si se
+ * conoce (2 huevos × 60 g = 120 g). Si no, se asume que nutritionPer100g representa una unidad,
+ * ya que no hay forma genérica de convertir unidades a gramos sin un peso medio declarado.
  */
-function portionFactor(quantity: number, unit: Unit): number {
-  if (unit === 'unit') return quantity
+function portionFactor(quantity: number, unit: Unit, gramsPerUnit?: number): number {
+  if (unit === 'unit') return gramsPerUnit ? (quantity * gramsPerUnit) / 100 : quantity
   return quantity / 100
 }
 
-function scaleNutrition(facts: NutritionFacts, factor: number): NutritionFacts {
+/** Nutrición de una cantidad concreta de un ingrediente (p.ej. 150 g de arroz o 2 huevos). */
+export function ingredientNutrition(
+  ingredientId: string,
+  quantity: number,
+  unit: Unit,
+  ingredientsById: Map<string, Ingredient>,
+): NutritionFacts | undefined {
+  const ingredient = ingredientsById.get(ingredientId)
+  if (!ingredient) return undefined
+  const factor = portionFactor(quantity, unit, gramsPerUnitOf(ingredientId, ingredientsById))
+  return scaleNutrition(ingredient.nutritionPer100g, factor)
+}
+
+export function scaleNutrition(facts: NutritionFacts, factor: number): NutritionFacts {
   return {
     calories: facts.calories * factor,
     protein: facts.protein * factor,
@@ -24,7 +38,7 @@ function scaleNutrition(facts: NutritionFacts, factor: number): NutritionFacts {
   }
 }
 
-function addNutrition(a: NutritionFacts, b: NutritionFacts): NutritionFacts {
+export function addNutrition(a: NutritionFacts, b: NutritionFacts): NutritionFacts {
   return {
     calories: a.calories + b.calories,
     protein: a.protein + b.protein,
@@ -68,13 +82,12 @@ export function calculateRecipeNutrition(
   const missingIngredientIds: string[] = []
 
   for (const recipeIngredient of recipe.ingredients) {
-    const ingredient = ingredientsById.get(recipeIngredient.ingredientId)
-    if (!ingredient) {
+    const facts = ingredientNutrition(recipeIngredient.ingredientId, recipeIngredient.quantity, recipeIngredient.unit, ingredientsById)
+    if (!facts) {
       missingIngredientIds.push(recipeIngredient.ingredientId)
       continue
     }
-    const factor = portionFactor(recipeIngredient.quantity, recipeIngredient.unit)
-    rawTotal = addNutrition(rawTotal, scaleNutrition(ingredient.nutritionPer100g, factor))
+    rawTotal = addNutrition(rawTotal, facts)
   }
 
   const baseServings = recipe.servings > 0 ? recipe.servings : 1
